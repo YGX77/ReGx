@@ -1,6 +1,6 @@
 package com.regx.model
 
-enum class Source { LOCAL, ARCHIVE }
+enum class Source { LOCAL, ARCHIVE, YOUTUBE }
 
 /** One playable song, from the phone or from an Internet Archive item. */
 data class Track(

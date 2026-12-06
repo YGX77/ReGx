@@ -75,11 +75,12 @@ fun AlbumScreen(page: Screen.AlbumPage) {
         when (page.source) {
             Source.ARCHIVE -> env.container.archive.item(page.id, env.container.settings.settings.first().quality)
             Source.LOCAL -> env.container.local.album(page.id)
+            Source.YOUTUBE -> env.container.youtube.playlist(page.id)
         }
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = env.contentPadding) {
-        item { TopBar(if (page.source == Source.ARCHIVE) "Archive item" else "Album", onBack = { env.nav.back() }) }
+        item { TopBar(when (page.source) { Source.ARCHIVE -> "Archive item"; Source.YOUTUBE -> "YouTube Music"; Source.LOCAL -> "Album" }, onBack = { env.nav.back() }) }
         when (val s = state) {
             Load.Loading -> item { Box(Modifier.fillMaxWidth().padding(64.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(28.dp)) } }
             is Load.Err -> item { EmptyState("Couldn't open this item", s.message, "Retry" to { retry++ }) }

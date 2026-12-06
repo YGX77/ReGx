@@ -1,13 +1,16 @@
 # ReGx
 
-A native Android music player for **the music on your phone** and the **Internet Archive's** free audio
-collections (live concerts, netlabels, 78 rpm records and more), with a lyrics-first player.
+A native Android music player for **the music on your phone**, **YouTube Music**, and the **Internet Archive's**
+free audio collections (live concerts, netlabels, 78 rpm records and more), with a lyrics-first player.
 
 Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQTgQaylxCCQ5u)
 
 ## Features
 
-- **Two sources:** local files via MediaStore, and archive.org (search, browse shelves, open any audio item).
+- **Three sources:**
+  - Local files, read through MediaStore.
+  - YouTube Music via [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor): songs, albums, playlists and a trending shelf. Streams are resolved only when playback starts, then cached. It can be turned off in Settings.
+  - archive.org: search, browsable shelves, and any audio item.
 - **Background playback:** Media3 / ExoPlayer in a `MediaSessionService`: media notification, lock screen, headset controls, audio focus.
 - **Streaming cache:** a 512 MB disk cache, so replaying Archive tracks doesn't download them again.
 - **Lyrics-first player:** synced lyrics from [LRCLIB](https://lrclib.net), shown in big bold type over the blurred cover.
@@ -28,13 +31,15 @@ Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQT
 |---|---|
 | `source/archive` | `ArchiveApi` (OkHttp) and `ArchiveParser` (pure parsing of search and metadata JSON, picking one audio file per track) |
 | `source/local` | `LocalSource`, which reads MediaStore |
+| `source/youtube` | `YouTubeMusic` (NewPipe Extractor search, playlists, stream resolving) and `NewPipeDownloader` |
 | `lyrics` | `LrcLibApi` and `LrcParser` (LRC and enhanced LRC, active line, word timing) |
 | `data` | Room database (`ReGxDatabase`), `LibraryRepository`, DataStore `SettingsRepository` |
-| `playback` | `PlaybackService` (ExoPlayer + MediaSession + cache) and `PlayerConnection` (the MediaController exposed as a `StateFlow`) |
+| `playback` | `PlaybackService` (ExoPlayer + MediaSession + cache), `YouTubeDataSource` (fetches YouTube streams the way NewPipe's player does) and `PlayerConnection` (the MediaController exposed as a `StateFlow`) |
 | `ui` | Compose screens, components, theme tokens matching the Figma variables, and a small per-tab navigator |
 
 See [BUILD.md](BUILD.md) to build and install.
 
 Bundled fonts: Inter and Geist Mono, both under the SIL Open Font License 1.1 (see [licenses/](licenses)).
 
-ReGx is not affiliated with the Internet Archive or LRCLIB. Audio is streamed straight from archive.org.
+ReGx is not affiliated with YouTube/Google, the Internet Archive or LRCLIB. YouTube Music support is unofficial,
+goes against YouTube's terms of service, and may break when YouTube changes. Updating NewPipe Extractor usually fixes it.

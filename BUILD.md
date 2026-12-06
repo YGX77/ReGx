@@ -28,7 +28,14 @@ Run these from `D:\away\tune`.
 ```
 
 These cover the Archive JSON parsing (loosely typed fields, choosing one file per track, lengths,
-URL encoding, query sanitising) and the LRC parser (timestamps, enhanced word timings, active line).
+URL encoding, query sanitising), the LRC parser (timestamps, enhanced word timings, active line) and the
+YouTube helpers (video ids, thumbnails, audio choice).
+
+`YouTubeLiveCheck` talks to the real YouTube (search, album, stream resolving and fetching) and only runs when asked:
+
+```powershell
+$env:REGX_LIVE = '1'; .\gradlew.bat :app:testDebugUnitTest --tests com.regx.YouTubeLiveCheck
+```
 
 ## Install on a phone
 

@@ -58,6 +58,8 @@ android {
     }
 
     compileOptions {
+        // NewPipe Extractor uses newer java.* APIs.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -105,6 +107,8 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.haze)
+    implementation(libs.newpipe.extractor)
+    coreLibraryDesugaring(libs.desugar)
 
     testImplementation(libs.junit)
 }

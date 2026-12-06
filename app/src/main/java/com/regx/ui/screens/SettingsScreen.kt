@@ -52,6 +52,15 @@ fun SettingsScreen() {
         })
         Hint("Lossless uses far more data. Items without FLAC fall back to MP3.")
 
+        Section("Sources")
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("YouTube Music", style = ReGxType.label14, color = c.text)
+                Text("Search and play YouTube Music through NewPipe Extractor. Unofficial; may break when YouTube changes.", style = ReGxType.body14, color = c.textMuted)
+            }
+            Switch(s.youtube, { scope.launch { repo.setYouTube(it) } }, colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent))
+        }
+
         Section("Player")
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -69,7 +78,7 @@ fun SettingsScreen() {
         Section("About")
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MonoLabel("ReGx ${BuildConfig.VERSION_NAME}")
-            Text("Music from the Internet Archive (archive.org) and from the files on this phone. Synced lyrics from LRCLIB (lrclib.net). ReGx is not affiliated with either.", style = ReGxType.body14, color = c.textMuted)
+            Text("Music from the files on this phone, the Internet Archive (archive.org) and YouTube Music (via NewPipe Extractor). Synced lyrics from LRCLIB (lrclib.net). ReGx is not affiliated with any of them.", style = ReGxType.body14, color = c.textMuted)
         }
     }
 }

@@ -15,6 +15,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.async
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -83,6 +85,28 @@ fun SearchScreen() {
         } finally { loading = false }
     }
 
+    // YouTube Music: songs + albums/playlists, loaded side by side.
+    val ytEnabled by env.container.settings.settings.collectAsState(com.regx.data.Settings())
+    var ytSongs by remember(submitted) { mutableStateOf<List<Track>?>(null) }
+    var ytAlbums by remember(submitted) { mutableStateOf<List<Album>?>(null) }
+    var ytError by remember(submitted) { mutableStateOf<String?>(null) }
+    var ytRetry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(submitted, ytRetry, ytEnabled.youtube) {
+        if (submitted.isEmpty() || !ytEnabled.youtube) return@LaunchedEffect
+        ytError = null
+        try {
+            kotlinx.coroutines.coroutineScope {
+                val songs = async { env.container.youtube.searchSongs(submitted) }
+                val albums = async { runCatching { env.container.youtube.searchAlbums(submitted) }.getOrDefault(emptyList()) }
+                ytSongs = songs.await(); ytAlbums = albums.await()
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            ytError = "Couldn't reach YouTube Music."
+            ytSongs = emptyList(); ytAlbums = emptyList()
+        }
+    }
+
     LaunchedEffect(perm.granted) {
         if (perm.granted && cache.localTracks == null) cache.localTracks = env.container.local.tracks()
     }
@@ -97,11 +121,11 @@ fun SearchScreen() {
         item { AppBar("Search") }
         item {
             SearchField(
-                cache.searchQuery, { cache.searchQuery = it }, "Songs, albums, Archive items",
+                cache.searchQuery, { cache.searchQuery = it }, "Songs, albums, artists",
                 onSearch = { submitted = cache.searchQuery.trim(); focusManager.clearFocus() }, focusRequester = focus,
             )
         }
-        item { UnderlineTabs(listOf("All", "Archive", "Local"), cache.searchTab, { cache.searchTab = it }, Modifier.padding(top = 4.dp, bottom = 8.dp)) }
+        item { UnderlineTabs(listOf("All", "YouTube", "Archive", "Local"), cache.searchTab, { cache.searchTab = it }, Modifier.padding(top = 4.dp, bottom = 8.dp)) }
 
         if (submitted.isEmpty()) {
             if (cache.recentSearches.isNotEmpty()) {
@@ -122,16 +146,45 @@ fun SearchScreen() {
             return@LazyColumn
         }
 
-        val showLocal = cache.searchTab != 1
-        val showArchive = cache.searchTab != 2
+        val tab = cache.searchTab // 0 All, 1 YouTube, 2 Archive, 3 Local
+        val showLocal = tab == 0 || tab == 3
+        val showYouTube = tab == 0 || tab == 1
+        val showArchive = tab == 0 || tab == 2
         if (showLocal) {
             if (!perm.granted) {
-                if (cache.searchTab == 2) item { EmptyState("Your music files", "Allow access to search the music on this phone.", "Allow access" to { perm.request() }) }
+                if (tab == 3) item { EmptyState("Your music files", "Allow access to search the music on this phone.", "Allow access" to { perm.request() }) }
             } else if (localResults.isNotEmpty()) {
                 item { SectionHeader("On this phone") }
-                val shown = if (cache.searchTab == 0) localResults.take(4) else localResults
+                val shown = if (tab == 0) localResults.take(4) else localResults
                 items(shown, key = { "l" + it.id }) { t -> TrackRow(t, env.isPlaying(t), { env.play(shown, shown.indexOf(t)) }, env.actions) }
-            } else if (cache.searchTab == 2) item { EmptyState("No matches on this phone") }
+            } else if (tab == 3) item { EmptyState("No matches on this phone") }
+        }
+        if (showYouTube) {
+            if (!ytEnabled.youtube) {
+                if (tab == 1) item { EmptyState("YouTube Music is off", "Turn it on in Settings to search it here.") }
+            } else {
+                val songs = ytSongs
+                val albums = ytAlbums.orEmpty()
+                item { Spacer(Modifier.height(8.dp)); SectionHeader("Songs · YouTube Music") }
+                when {
+                    songs == null -> item { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(24.dp)) } }
+                    ytError != null -> item {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(ytError!!, style = ReGxType.body14, color = c.textMuted); TintButton("Retry") { ytRetry++ }
+                        }
+                    }
+                    songs.isEmpty() -> item { Text("No songs found.", style = ReGxType.body14, color = c.textMuted, modifier = Modifier.padding(16.dp)) }
+                    else -> {
+                        val shown = if (tab == 0) songs.take(5) else songs
+                        items(shown, key = { "y" + it.id }) { t -> TrackRow(t, env.isPlaying(t), { env.play(shown, shown.indexOf(t)) }, env.actions) }
+                    }
+                }
+                if (albums.isNotEmpty()) {
+                    item { Spacer(Modifier.height(8.dp)); SectionHeader("Albums & playlists · YouTube Music") }
+                    val shownAlbums = if (tab == 0) albums.take(4) else albums
+                    items(shownAlbums, key = { "ya" + it.id }) { a -> ListRow(a.title, a.artist, a.artworkUri, { env.nav.openAlbum(a) }) }
+                }
+            }
         }
         if (showArchive) {
             item { Spacer(Modifier.height(8.dp)); SectionHeader("Archive items") }

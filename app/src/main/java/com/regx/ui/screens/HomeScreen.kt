@@ -58,6 +58,7 @@ fun HomeScreen() {
     val playlists by lib.playlists.collectAsState(emptyList())
     val saved by lib.savedAlbums.collectAsState(emptyList())
     val likedCount = env.likedIds.size
+    val settings by env.container.settings.settings.collectAsState(com.regx.data.Settings())
 
     val shortcuts = buildList {
         add(Shortcut("Liked songs", null, solid = true) { env.nav.push(Screen.Liked) })
@@ -115,6 +116,11 @@ fun HomeScreen() {
             }
         }
 
+        if (settings.youtube) {
+            item { Spacer(Modifier.height(12.dp)); SectionHeader("From YouTube Music", "Search", { env.cache.searchTab = 1; env.nav.select(Tab.SEARCH) }) }
+            item { YouTubeShelf() }
+        }
+
         item { Spacer(Modifier.height(12.dp)); SectionHeader("From the Archive", "Browse", { env.nav.push(Screen.ShelfPage(env.cache.selectedShelf)) }) }
         item {
             val shelves = ArchiveShelf.entries
@@ -146,6 +152,39 @@ private fun ShelfRow(shelf: ArchiveShelf, onOpen: (Album) -> Unit) {
         }
         error != null -> Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(error!!, style = ReGxType.body14, color = c.textMuted)
+            TintButton("Retry") { retry++ }
+        }
+        else -> Box(Modifier.fillMaxWidth().height(188.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+/** Trending music on YouTube (falls back to a "top hits" search where the chart is empty). Tap plays the shelf. */
+@Composable
+private fun YouTubeShelf() {
+    val env = LocalScreenEnv.current
+    val c = ReGx.colors
+    var error by remember { mutableStateOf(false) }
+    var retry by remember { mutableIntStateOf(0) }
+    LaunchedEffect(retry) {
+        if (env.cache.ytShelf != null) return@LaunchedEffect
+        error = false
+        try {
+            val yt = env.container.youtube
+            env.cache.ytShelf = runCatching { yt.trending() }.getOrDefault(emptyList()).ifEmpty { yt.searchSongs("top hits") }.take(20)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            error = true
+        }
+    }
+    val items = env.cache.ytShelf
+    when {
+        items != null -> LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(items.size, key = { items[it].id }) { i -> val t = items[i]; AlbumCard(t.title, t.artist, t.artworkUri, { env.play(items, i) }) }
+        }
+        error -> Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Couldn't load YouTube Music.", style = ReGxType.body14, color = c.textMuted)
             TintButton("Retry") { retry++ }
         }
         else -> Box(Modifier.fillMaxWidth().height(188.dp), contentAlignment = Alignment.Center) {

@@ -70,7 +70,7 @@ fun LibraryScreen() {
                 if (playlists.isEmpty()) item { EmptyState("No playlists yet", "Long-press any song and choose “Add to playlist”, or make one now.", "New playlist" to { newPlaylist = true }) }
             }
             1 -> {
-                items(saved, key = { it.id }) { a -> ListRow(a.title, listOfNotNull(if (a.source.name == "ARCHIVE") "Archive" else "Local", a.artist, a.year).joinToString(" · "), a.artworkUri, { env.nav.openAlbum(a) }) }
+                items(saved, key = { it.id }) { a -> ListRow(a.title, listOfNotNull(when (a.source) { com.regx.model.Source.ARCHIVE -> "Archive"; com.regx.model.Source.YOUTUBE -> "YouTube Music"; else -> "Local" }, a.artist, a.year).joinToString(" · "), a.artworkUri, { env.nav.openAlbum(a) }) }
                 if (saved.isEmpty()) item { EmptyState("No saved albums", "Tap the heart on an album or Archive item to keep it here.") }
             }
             else -> {

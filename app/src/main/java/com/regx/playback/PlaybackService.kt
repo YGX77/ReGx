@@ -13,6 +13,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -41,6 +42,15 @@ class PlaybackService : MediaSessionService() {
             .setCache(container.mediaCache)
             .setUpstreamDataSourceFactory(network)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        // YouTube: resolve "ytm://id" at play time, then cache under "yt:id" (URLs expire, the audio doesn't).
+        val ytClient = okhttp3.OkHttpClient.Builder().connectionPool(container.http.connectionPool).build()
+        val youtube = ResolvingDataSource.Factory(
+            CacheDataSource.Factory()
+                .setCache(container.mediaCache)
+                .setUpstreamDataSourceFactory(YouTubeDataSource.Factory(ytClient) { container.youtube })
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR),
+            YouTubeResolver { container.youtube },
+        )
         val player = ExoPlayer.Builder(this)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
@@ -48,7 +58,7 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(RoutingDataSource.Factory(cached, network)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(RoutingDataSource.Factory(cached, network, youtube)))
             .build()
 
         val open = PendingIntent.getActivity(
@@ -87,18 +97,22 @@ class PlaybackService : MediaSessionService() {
     }
 }
 
-/** Sends http(s) through [cached] and everything else (content://, file://) straight to [direct]. */
-private class RoutingDataSource(private val cached: DataSource, private val direct: DataSource) : DataSource {
+/** Sends ytm:// to [youtube], http(s) through [cached], and everything else (content://, file://) straight to [direct]. */
+private class RoutingDataSource(private val cached: DataSource, private val direct: DataSource, private val youtube: DataSource) : DataSource {
     private var active: DataSource? = null
 
     override fun addTransferListener(transferListener: TransferListener) {
         cached.addTransferListener(transferListener)
         direct.addTransferListener(transferListener)
+        youtube.addTransferListener(transferListener)
     }
 
     override fun open(dataSpec: DataSpec): Long {
-        val scheme = dataSpec.uri.scheme
-        val ds = if (scheme == "http" || scheme == "https") cached else direct
+        val ds = when (dataSpec.uri.scheme) {
+            "ytm" -> youtube
+            "http", "https" -> cached
+            else -> direct
+        }
         active = ds
         return ds.open(dataSpec)
     }
@@ -108,7 +122,11 @@ private class RoutingDataSource(private val cached: DataSource, private val dire
     override fun getResponseHeaders(): Map<String, List<String>> = active?.responseHeaders ?: emptyMap()
     override fun close() { try { active?.close() } finally { active = null } }
 
-    class Factory(private val cached: CacheDataSource.Factory, private val direct: DataSource.Factory) : DataSource.Factory {
-        override fun createDataSource(): DataSource = RoutingDataSource(cached.createDataSource(), direct.createDataSource())
+    class Factory(
+        private val cached: CacheDataSource.Factory,
+        private val direct: DataSource.Factory,
+        private val youtube: DataSource.Factory,
+    ) : DataSource.Factory {
+        override fun createDataSource(): DataSource = RoutingDataSource(cached.createDataSource(), direct.createDataSource(), youtube.createDataSource())
     }
 }

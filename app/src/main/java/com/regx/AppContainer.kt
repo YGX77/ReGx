@@ -44,6 +44,8 @@ class AppContainer(val app: Application) {
     val settings = SettingsRepository(app)
     val archive = ArchiveApi(http)
     val local = LocalSource(app)
+    /** YouTube Music via NewPipe Extractor (initialised on first use). */
+    val youtube by lazy { com.regx.source.youtube.YouTubeMusic(http) }
     val lrclib = LrcLibApi(http)
     val library = LibraryRepository(db, lrclib)
     val player = PlayerConnection(app, appScope, library)
