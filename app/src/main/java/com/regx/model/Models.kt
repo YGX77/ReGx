@@ -1,5 +1,6 @@
 package com.regx.model
 
+/** Where a track comes from. ReGx plays YouTube Music only; LOCAL and ARCHIVE remain so rows saved by alpha 1–2 still load (they are filtered out of the library). */
 enum class Source { LOCAL, ARCHIVE, YOUTUBE }
 
 /** One playable song, from the phone or from an Internet Archive item. */

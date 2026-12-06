@@ -12,9 +12,12 @@ import com.regx.data.LibraryRepository
 import com.regx.data.SettingsRepository
 import com.regx.data.db.ReGxDatabase
 import com.regx.lyrics.LrcLibApi
+import com.regx.data.AudioQuality
 import com.regx.playback.PlayerConnection
-import com.regx.source.archive.ArchiveApi
-import com.regx.source.local.LocalSource
+import com.regx.playback.QueueStore
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,18 +38,23 @@ class AppContainer(val app: Application) {
         .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", "ReGx/${BuildConfig.VERSION_NAME} (Android)").build()) }
         .build()
 
-    /** 512 MB LRU cache for streamed Archive audio. */
+    /** 512 MB LRU cache for streamed audio (keyed by video id, so it outlives YouTube's expiring URLs). */
     val mediaCache: SimpleCache by lazy {
         SimpleCache(File(app.cacheDir, "media"), LeastRecentlyUsedCacheEvictor(512L * 1024 * 1024), StandaloneDatabaseProvider(app))
     }
 
     val db = ReGxDatabase.build(app)
     val settings = SettingsRepository(app)
-    val archive = ArchiveApi(http)
-    val local = LocalSource(app)
-    /** YouTube Music via NewPipe Extractor (initialised on first use). */
+    /** YouTube Music via NewPipe Extractor (initialised on first use, warmed up at launch). */
     val youtube by lazy { com.regx.source.youtube.YouTubeMusic(http) }
     val lrclib = LrcLibApi(http)
     val library = LibraryRepository(db, lrclib)
-    val player = PlayerConnection(app, appScope, library)
+    val player = PlayerConnection(app, appScope, library, { youtube }, settings, QueueStore(app.filesDir))
+
+    init {
+        // Warm up NewPipe off the main thread so the first tap doesn't pay for class loading.
+        appScope.launch(Dispatchers.IO) { youtube }
+        // Audio quality preference → stream choice.
+        appScope.launch { settings.settings.map { it.audioQuality }.distinctUntilChanged().collect { youtube.preferSmallest = it == AudioQuality.DATA_SAVER } }
+    }
 }

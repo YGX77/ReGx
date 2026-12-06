@@ -68,7 +68,6 @@ import com.regx.ui.screens.NowPlayingScreen
 import com.regx.ui.screens.QueueSheet
 import com.regx.ui.screens.SearchScreen
 import com.regx.ui.screens.SettingsScreen
-import com.regx.ui.screens.ShelfScreen
 import com.regx.ui.screens.TrackListKind
 import com.regx.ui.screens.TrackListScreen
 import com.regx.ui.theme.ReGx
@@ -99,6 +98,7 @@ fun ReGxRoot(container: AppContainer, nav: Navigator, cache: UiCache) {
             onAddToQueue = { container.player.addToQueue(it); toast("Added to queue") },
             onToggleLike = { t -> scope.launch { container.library.setLiked(t, t.id !in liked) } },
             onAddToPlaylist = { addToPlaylist = listOf(it) },
+            onStartRadio = { container.player.startRadio(it); toast("Starting radio") },
             onGoToAlbum = { t -> t.albumId?.let { nav.playerOpen = false; nav.push(Screen.AlbumPage(t.source, it, t.album)) } },
             isLiked = { it.id in liked },
         )
@@ -123,7 +123,7 @@ fun ReGxRoot(container: AppContainer, nav: Navigator, cache: UiCache) {
                     Screen.Liked -> TrackListScreen(TrackListKind.Liked)
                     Screen.History -> TrackListScreen(TrackListKind.History)
                     Screen.Settings -> SettingsScreen()
-                    is Screen.ShelfPage -> ShelfScreen(s.shelf)
+                    Screen.Diagnostics -> com.regx.ui.screens.DiagnosticsScreen()
                 }
             }
         }

@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.regx.model.Album
 import com.regx.model.Source
-import com.regx.source.archive.ArchiveShelf
 
 enum class Tab { HOME, SEARCH, LIBRARY }
 
@@ -21,7 +20,7 @@ sealed interface Screen {
     data object Liked : Screen
     data object History : Screen
     data object Settings : Screen
-    data class ShelfPage(val shelf: ArchiveShelf) : Screen
+    data object Diagnostics : Screen
 }
 
 private fun Tab.root(): Screen = when (this) { Tab.HOME -> Screen.Home; Tab.SEARCH -> Screen.Search; Tab.LIBRARY -> Screen.Library }
@@ -60,14 +59,10 @@ class Navigator {
 
 /** In-memory results that survive navigation (not process death). */
 class UiCache {
-    val shelves = mutableStateMapOf<ArchiveShelf, List<Album>>()
-    var selectedShelf by mutableStateOf(ArchiveShelf.LIVE)
     var searchQuery by mutableStateOf("")
     var searchTab by mutableStateOf(0)
     var libraryTab by mutableStateOf(0)
     val recentSearches = mutableStateListOf<String>()
-    /** Phone music, loaded once permission is granted (null = not loaded yet). */
-    var localTracks by mutableStateOf<List<com.regx.model.Track>?>(null)
     /** Home "From YouTube Music" shelf (null = not loaded). */
     var ytShelf by mutableStateOf<List<com.regx.model.Track>?>(null)
 }

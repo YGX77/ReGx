@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.regx.BuildConfig
 import com.regx.data.Settings
 import com.regx.data.ThemeMode
-import com.regx.source.archive.ArchiveParser
+import com.regx.data.AudioQuality
 import com.regx.ui.LocalScreenEnv
 import com.regx.ui.components.MonoLabel
 import com.regx.ui.components.TagRow
@@ -46,19 +46,19 @@ fun SettingsScreen() {
         Section("Appearance")
         TagRow(listOf("Dark", "Light", "System"), ThemeMode.entries.indexOf(s.theme), { scope.launch { repo.setTheme(ThemeMode.entries[it]) } })
 
-        Section("Archive audio quality")
-        TagRow(listOf("MP3 (smaller)", "Lossless (FLAC)"), if (s.quality == ArchiveParser.Quality.MP3) 0 else 1, {
-            scope.launch { repo.setQuality(if (it == 0) ArchiveParser.Quality.MP3 else ArchiveParser.Quality.LOSSLESS) }
+        Section("Audio quality")
+        TagRow(listOf("Best", "Data saver"), if (s.audioQuality == AudioQuality.BEST) 0 else 1, {
+            scope.launch { repo.setAudioQuality(if (it == 0) AudioQuality.BEST else AudioQuality.DATA_SAVER) }
         })
-        Hint("Lossless uses far more data. Items without FLAC fall back to MP3.")
+        Hint("Best picks the highest bitrate YouTube offers (usually Opus 160 kbps). Data saver picks the smallest stream.")
 
-        Section("Sources")
+        Section("Playback")
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("YouTube Music", style = ReGxType.label14, color = c.text)
-                Text("Search and play YouTube Music through NewPipe Extractor. Unofficial; may break when YouTube changes.", style = ReGxType.body14, color = c.textMuted)
+                Text("Autoplay", style = ReGxType.label14, color = c.text)
+                Text("When the queue ends, keep playing similar songs (the song's YouTube Music mix).", style = ReGxType.body14, color = c.textMuted)
             }
-            Switch(s.youtube, { scope.launch { repo.setYouTube(it) } }, colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent))
+            Switch(s.autoplay, { scope.launch { repo.setAutoplay(it) } }, colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent))
         }
 
         Section("Player")
@@ -70,6 +70,30 @@ fun SettingsScreen() {
             Switch(s.lyricsFirst, { scope.launch { repo.setLyricsFirst(it) } }, colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent))
         }
 
+        Section("Reliability")
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val power = context.getSystemService(android.os.PowerManager::class.java)
+        val unrestricted = power?.isIgnoringBatteryOptimizations(context.packageName) == true
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Background playback", style = ReGxType.label14, color = c.text)
+                Text(
+                    if (unrestricted) "ReGx is exempt from battery optimisation." else "Some phones (Xiaomi, Huawei, Samsung) stop music in the background. Exempting ReGx from battery optimisation prevents that.",
+                    style = ReGxType.body14, color = c.textMuted,
+                )
+            }
+            if (!unrestricted) com.regx.ui.components.TintButton("Open") {
+                runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Playback diagnostics", style = ReGxType.label14, color = c.text)
+                Text("How long each song took to start, and why.", style = ReGxType.body14, color = c.textMuted)
+            }
+            com.regx.ui.components.TintButton("View") { env.nav.push(com.regx.ui.Screen.Diagnostics) }
+        }
+
         Section("Sleep timer")
         val options = listOf(null, 15, 30, 45, 60)
         TagRow(listOf("Off", "15 min", "30 min", "45 min", "1 hour"), if (sleepAt == null) 0 else -1, { env.container.player.setSleepTimer(options[it]) })
@@ -78,7 +102,7 @@ fun SettingsScreen() {
         Section("About")
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MonoLabel("ReGx ${BuildConfig.VERSION_NAME}")
-            Text("Music from the files on this phone, the Internet Archive (archive.org) and YouTube Music (via NewPipe Extractor). Synced lyrics from LRCLIB (lrclib.net). ReGx is not affiliated with any of them.", style = ReGxType.body14, color = c.textMuted)
+            Text("Music from YouTube Music, via NewPipe Extractor (unofficial). Synced lyrics from LRCLIB (lrclib.net). ReGx is not affiliated with either.", style = ReGxType.body14, color = c.textMuted)
         }
     }
 }

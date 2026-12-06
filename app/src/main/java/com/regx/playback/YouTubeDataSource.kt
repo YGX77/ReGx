@@ -26,7 +26,12 @@ import java.io.InputStream
  * Expects DataSpecs already resolved from "ytm://<id>" (see [YouTubeResolver]), with key "yt:<id>".
  */
 @OptIn(UnstableApi::class)
-class YouTubeDataSource(private val client: OkHttpClient, private val youtube: () -> YouTubeMusic) : BaseDataSource(true) {
+class YouTubeDataSource(
+    private val client: OkHttpClient,
+    private val youtube: () -> YouTubeMusic,
+    /** False for prefetching, so background downloads don't show up as playback timings. */
+    private val reportTimings: Boolean = true,
+) : BaseDataSource(true) {
     private var response: Response? = null
     private var stream: InputStream? = null
     private var uri: Uri? = null
@@ -54,6 +59,7 @@ class YouTubeDataSource(private val client: OkHttpClient, private val youtube: (
             throw HttpDataSource.InvalidResponseCodeException(code, message, null, headers, dataSpec, ByteArray(0))
         }
         response = resp
+        if (reportTimings) dataSpec.key?.removePrefix("yt:")?.let(PlaybackTimer::firstByte)
         stream = resp.body.byteStream()
         val contentLength = resp.body.contentLength()
         bytesRemaining = when {
@@ -107,8 +113,8 @@ class YouTubeDataSource(private val client: OkHttpClient, private val youtube: (
         }
     }
 
-    class Factory(private val client: OkHttpClient, private val youtube: () -> YouTubeMusic) : DataSource.Factory {
-        override fun createDataSource(): DataSource = YouTubeDataSource(client, youtube)
+    class Factory(private val client: OkHttpClient, private val youtube: () -> YouTubeMusic, private val reportTimings: Boolean = true) : DataSource.Factory {
+        override fun createDataSource(): DataSource = YouTubeDataSource(client, youtube, reportTimings)
     }
 
     companion object {
@@ -122,7 +128,8 @@ class YouTubeResolver(private val youtube: () -> YouTubeMusic) : androidx.media3
     override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
         if (dataSpec.uri.scheme != YouTubeParsing.SCHEME) return dataSpec
         val id = dataSpec.uri.host ?: throw java.io.IOException("Bad YouTube id")
-        val url = youtube().resolveAudioUrl(id)
-        return dataSpec.buildUpon().setUri(url).setKey("yt:$id").build()
+        val r = youtube().resolve(id)
+        PlaybackTimer.resolved(id, r.millis, r.how.name.lowercase(), r.bitrate, r.mime)
+        return dataSpec.buildUpon().setUri(r.url).setKey("yt:$id").build()
     }
 }

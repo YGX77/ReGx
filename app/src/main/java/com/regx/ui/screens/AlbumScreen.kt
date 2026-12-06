@@ -72,15 +72,11 @@ fun AlbumScreen(page: Screen.AlbumPage) {
     var retry by remember { mutableIntStateOf(0) }
     val savedIds by env.container.library.savedAlbumIds.collectAsState(emptySet())
     val state by rememberLoad(page.id, retry) {
-        when (page.source) {
-            Source.ARCHIVE -> env.container.archive.item(page.id, env.container.settings.settings.first().quality)
-            Source.LOCAL -> env.container.local.album(page.id)
-            Source.YOUTUBE -> env.container.youtube.playlist(page.id)
-        }
+        env.container.youtube.playlist(page.id)
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = env.contentPadding) {
-        item { TopBar(when (page.source) { Source.ARCHIVE -> "Archive item"; Source.YOUTUBE -> "YouTube Music"; Source.LOCAL -> "Album" }, onBack = { env.nav.back() }) }
+        item { TopBar("YouTube Music", onBack = { env.nav.back() }) }
         when (val s = state) {
             Load.Loading -> item { Box(Modifier.fillMaxWidth().padding(64.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(28.dp)) } }
             is Load.Err -> item { EmptyState("Couldn't open this item", s.message, "Retry" to { retry++ }) }
@@ -89,7 +85,7 @@ fun AlbumScreen(page: Screen.AlbumPage) {
                 val saved = d.album.id in savedIds
                 item {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Artwork(d.album.artworkUri, d.album.title, Modifier.fillMaxWidth().aspectRatio(if (page.source == Source.ARCHIVE) 1.45f else 1f), shape = ReGxShapes.lg)
+                        Artwork(d.album.artworkUri, d.album.title, Modifier.fillMaxWidth().aspectRatio(1f), shape = ReGxShapes.lg)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(d.album.title, style = ReGxType.title, color = c.text)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

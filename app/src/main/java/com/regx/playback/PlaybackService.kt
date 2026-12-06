@@ -5,10 +5,11 @@ package com.regx.playback
 import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.annotation.OptIn
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -17,40 +18,49 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.regx.MainActivity
 import com.regx.ReGxApp
+import com.regx.source.youtube.YouTubeParsing
 
 /**
  * Background playback: ExoPlayer inside a MediaSessionService, so playback keeps going with the
  * screen off and the system shows the media notification / lock-screen controls.
+ *
+ * Data path for a track ("ytm://<videoId>"): [YouTubeResolver] turns it into the real googlevideo
+ * URL at open time → [CacheDataSource] (key "yt:<id>", so cached audio survives URL expiry) →
+ * [YouTubeDataSource]. [Prefetcher] warms the next tracks. [PlaybackTimer] records the timings.
  */
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var prefetcher: Prefetcher? = null
 
     override fun onCreate() {
         super.onCreate()
         val container = (application as ReGxApp).container
-        val network = DefaultDataSource.Factory(this, OkHttpDataSource.Factory(container.http))
-        // Archive streams go through the disk cache so replays don't download again; phone files don't.
-        val cached = CacheDataSource.Factory()
-            .setCache(container.mediaCache)
-            .setUpstreamDataSourceFactory(network)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-        // YouTube: resolve "ytm://id" at play time, then cache under "yt:id" (URLs expire, the audio doesn't).
         val ytClient = okhttp3.OkHttpClient.Builder().connectionPool(container.http.connectionPool).build()
-        val youtube = ResolvingDataSource.Factory(
-            CacheDataSource.Factory()
-                .setCache(container.mediaCache)
-                .setUpstreamDataSourceFactory(YouTubeDataSource.Factory(ytClient) { container.youtube })
-                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR),
-            YouTubeResolver { container.youtube },
-        )
+        fun ytCache(reportTimings: Boolean) = CacheDataSource.Factory()
+            .setCache(container.mediaCache)
+            .setUpstreamDataSourceFactory(YouTubeDataSource.Factory(ytClient, { container.youtube }, reportTimings))
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        val youtube = ResolvingDataSource.Factory(ytCache(reportTimings = true), YouTubeResolver { container.youtube })
+        val other = DefaultDataSource.Factory(this, OkHttpDataSource.Factory(container.http))
+
+        // Audio-only streams are small: start as soon as ~1 s is buffered (default 2.5 s).
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(15_000, 50_000, 1_000, 2_000)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+        val mediaSources = DefaultMediaSourceFactory(RoutingDataSource.Factory(youtube, other))
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(/* minimumLoadableRetryCount = */ 6))
+
         val player = ExoPlayer.Builder(this)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
@@ -58,8 +68,12 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(RoutingDataSource.Factory(cached, network, youtube)))
+            .setLoadControl(loadControl)
+            .setMediaSourceFactory(mediaSources)
             .build()
+
+        player.addListener(TimingListener(player))
+        prefetcher = Prefetcher(player, { container.youtube }, ytCache(reportTimings = false)).also(player::addListener)
 
         val open = PendingIntent.getActivity(
             this, 0,
@@ -91,28 +105,42 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        prefetcher?.release()
         session?.run { player.release(); release() }
         session = null
         super.onDestroy()
     }
+
+    /** Feeds [PlaybackTimer] from the player itself (no controller round-trip). */
+    private class TimingListener(private val player: Player) : Player.Listener {
+        private fun key() = player.currentMediaItem?.let { YouTubeParsing.videoId(it.mediaId) ?: it.mediaId }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val item = mediaItem ?: return
+            PlaybackTimer.started(YouTubeParsing.videoId(item.mediaId) ?: item.mediaId, item.mediaMetadata.title?.toString() ?: "")
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) key()?.let(PlaybackTimer::ready)
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) key()?.let(PlaybackTimer::playing)
+        }
+    }
 }
 
-/** Sends ytm:// to [youtube], http(s) through [cached], and everything else (content://, file://) straight to [direct]. */
-private class RoutingDataSource(private val cached: DataSource, private val direct: DataSource, private val youtube: DataSource) : DataSource {
+/** Sends ytm:// to [youtube]; anything else (only possible for very old saved items) to [other]. */
+private class RoutingDataSource(private val youtube: DataSource, private val other: DataSource) : DataSource {
     private var active: DataSource? = null
 
     override fun addTransferListener(transferListener: TransferListener) {
-        cached.addTransferListener(transferListener)
-        direct.addTransferListener(transferListener)
         youtube.addTransferListener(transferListener)
+        other.addTransferListener(transferListener)
     }
 
     override fun open(dataSpec: DataSpec): Long {
-        val ds = when (dataSpec.uri.scheme) {
-            "ytm" -> youtube
-            "http", "https" -> cached
-            else -> direct
-        }
+        val ds = if (dataSpec.uri.scheme == YouTubeParsing.SCHEME) youtube else other
         active = ds
         return ds.open(dataSpec)
     }
@@ -122,11 +150,7 @@ private class RoutingDataSource(private val cached: DataSource, private val dire
     override fun getResponseHeaders(): Map<String, List<String>> = active?.responseHeaders ?: emptyMap()
     override fun close() { try { active?.close() } finally { active = null } }
 
-    class Factory(
-        private val cached: CacheDataSource.Factory,
-        private val direct: DataSource.Factory,
-        private val youtube: DataSource.Factory,
-    ) : DataSource.Factory {
-        override fun createDataSource(): DataSource = RoutingDataSource(cached.createDataSource(), direct.createDataSource(), youtube.createDataSource())
+    class Factory(private val youtube: DataSource.Factory, private val other: DataSource.Factory) : DataSource.Factory {
+        override fun createDataSource(): DataSource = RoutingDataSource(youtube.createDataSource(), other.createDataSource())
     }
 }

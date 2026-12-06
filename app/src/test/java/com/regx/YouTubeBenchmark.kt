@@ -1,0 +1,78 @@
+package com.regx
+
+import com.regx.source.youtube.NewPipeDownloader
+import com.regx.source.youtube.YouTubeMusic
+import kotlinx.coroutines.runBlocking
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.localization.ContentCountry
+import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
+import java.util.Locale
+
+/**
+ * Times the YouTube path from this PC (REGX_LIVE=1 only): search, stream resolving (cold and warm)
+ * and time to first audio byte, and lists every HTTP request NewPipe makes while resolving.
+ */
+class YouTubeBenchmark {
+    private val log = mutableListOf<String>()
+    private val counting = Interceptor { chain ->
+        val t0 = System.nanoTime()
+        val r = chain.proceed(chain.request())
+        val u = chain.request().url
+        log += "  ${chain.request().method} ${u.host}${u.encodedPath.take(48)} -> ${r.code} in ${(System.nanoTime() - t0) / 1_000_000} ms"
+        r
+    }
+
+    private fun ms(t0: Long) = (System.nanoTime() - t0) / 1_000_000
+
+    @Test fun benchmark() = runBlocking {
+        assumeTrue(System.getenv("REGX_LIVE") == "1")
+        val client = OkHttpClient.Builder().addInterceptor(counting).build()
+        val yt = YouTubeMusic(client)
+        // Re-init NewPipe with the counting client so its own requests are logged too.
+        NewPipe.init(NewPipeDownloader(client), Localization.fromLocale(Locale.US), ContentCountry("US"))
+
+        var t = System.nanoTime()
+        val songs = yt.searchSongs("lena chamamyan")
+        println("search songs: ${ms(t)} ms (${songs.size} results)")
+        t = System.nanoTime()
+        yt.searchSongs("daft punk")
+        println("search songs (warm): ${ms(t)} ms")
+
+        // Mix (radio) for the first song.
+        t = System.nanoTime()
+        val mix = yt.mix(songs.first().streamUri.removePrefix("ytm://"), max = 30)
+        println("mix: ${ms(t)} ms, ${mix.size} tracks: " + mix.take(4).map { it.title + " — " + it.artist })
+        val ids = (songs.take(3) + yt.searchSongs("top hits 2026").take(3)).map { it.streamUri.removePrefix("ytm://") }
+        log.clear()
+        ids.forEachIndexed { i, id ->
+            log.clear()
+            val t0 = System.nanoTime()
+            val res = yt.resolve(id, forceRefresh = true)
+            val url = res.url
+            val resolveMs = ms(t0)
+            val reqs = log.toList()
+            val ua = if (YoutubeParsingHelper.isVisionOsStreamingUrl(url)) YoutubeParsingHelper.getVisionOsUserAgent(null) else NewPipeDownloader.USER_AGENT
+            val t1 = System.nanoTime()
+            val req = Request.Builder().url("$url&rn=0&range=0-65535").post(byteArrayOf(0x78, 0).toRequestBody()).header("User-Agent", ua).build()
+            val code: Int
+            var firstByte = -1L
+            OkHttpClient().newCall(req).execute().use { r ->
+                code = r.code
+                val s = r.body.byteStream()
+                s.read()
+                firstByte = ms(t1)
+                s.readBytes()
+            }
+            val itag = Regex("[?&]itag=(\\d+)").find(url)?.groupValues?.get(1)
+            println("#$i ${if (i == 0) "COLD" else "warm"} resolve=$resolveMs ms via ${res.how}, firstByte=$firstByte ms (HTTP $code, itag=$itag, ${res.bitrate / 1000} kbps ${res.mime}), ${reqs.size} network requests:")
+            reqs.forEach(::println)
+        }
+    }
+}

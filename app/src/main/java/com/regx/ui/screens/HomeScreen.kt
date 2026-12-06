@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import com.regx.model.Album
-import com.regx.source.archive.ArchiveShelf
 import com.regx.ui.theme.ReGxShapes
 import com.regx.ui.LocalScreenEnv
 import com.regx.ui.Screen
@@ -48,7 +47,7 @@ import com.regx.ui.theme.ReGxType
 
 private data class Shortcut(val title: String, val art: String?, val solid: Boolean = false, val open: () -> Unit)
 
-/** Home, "your music first": shortcuts, recently played, playlists — then the Archive. */
+/** Home, "your music first": shortcuts, recently played, playlists — then YouTube Music. */
 @Composable
 fun HomeScreen() {
     val env = LocalScreenEnv.current
@@ -80,10 +79,9 @@ fun HomeScreen() {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text("Welcome to ReGx", style = ReGxType.heading, color = c.text)
-                    Text("Play the music on your phone, or dig into millions of free recordings on the Internet Archive.", style = ReGxType.body14, color = c.textMuted)
+                    Text("Search YouTube Music to start. Your history, likes and playlists show up here.", style = ReGxType.body14, color = c.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TintButton("Browse the Archive") { env.nav.select(Tab.SEARCH) }
-                        TintButton("My music files") { env.cache.libraryTab = 2; env.nav.select(Tab.LIBRARY) }
+                        TintButton("Search YouTube Music") { env.nav.select(Tab.SEARCH) }
                     }
                 }
             }
@@ -116,47 +114,11 @@ fun HomeScreen() {
             }
         }
 
-        if (settings.youtube) {
+        run {
             item { Spacer(Modifier.height(12.dp)); SectionHeader("From YouTube Music", "Search", { env.cache.searchTab = 1; env.nav.select(Tab.SEARCH) }) }
             item { YouTubeShelf() }
         }
 
-        item { Spacer(Modifier.height(12.dp)); SectionHeader("From the Archive", "Browse", { env.nav.push(Screen.ShelfPage(env.cache.selectedShelf)) }) }
-        item {
-            val shelves = ArchiveShelf.entries
-            TagRow(shelves.map { it.label }, shelves.indexOf(env.cache.selectedShelf), { env.cache.selectedShelf = shelves[it] }, Modifier.padding(vertical = 4.dp))
-        }
-        item { ShelfRow(env.cache.selectedShelf) { env.nav.openAlbum(it) } }
-    }
-}
-
-@Composable
-private fun ShelfRow(shelf: ArchiveShelf, onOpen: (Album) -> Unit) {
-    val env = LocalScreenEnv.current
-    val c = ReGx.colors
-    var error by remember(shelf) { mutableStateOf<String?>(null) }
-    var retry by remember { mutableIntStateOf(0) }
-    val items = env.cache.shelves[shelf]
-    LaunchedEffect(shelf, retry) {
-        if (env.cache.shelves[shelf] == null) {
-            error = null
-            try { env.cache.shelves[shelf] = env.container.archive.shelf(shelf) } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                error = "Couldn't load the Archive."
-            }
-        }
-    }
-    when {
-        items != null -> LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(items, key = { it.id }) { a -> AlbumCard(a.title, listOfNotNull(a.artist, a.year).joinToString(" · "), a.artworkUri, { onOpen(a) }) }
-        }
-        error != null -> Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(error!!, style = ReGxType.body14, color = c.textMuted)
-            TintButton("Retry") { retry++ }
-        }
-        else -> Box(Modifier.fillMaxWidth().height(188.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-        }
     }
 }
 

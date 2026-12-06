@@ -47,7 +47,7 @@ fun MediaItem.toTrack(): Track {
     val stream = e?.getString(K_STREAM) ?: requestMetadata.mediaUri?.toString() ?: localConfiguration?.uri?.toString() ?: ""
     return Track(
         id = mediaId,
-        source = e?.getString(K_SOURCE)?.let { runCatching { Source.valueOf(it) }.getOrNull() } ?: if (stream.startsWith("content:")) Source.LOCAL else Source.ARCHIVE,
+        source = e?.getString(K_SOURCE)?.let { runCatching { Source.valueOf(it) }.getOrNull() } ?: Source.YOUTUBE,
         title = m.title?.toString() ?: "Unknown",
         artist = m.artist?.toString() ?: "",
         album = m.albumTitle?.toString(),

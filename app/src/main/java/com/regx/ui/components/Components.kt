@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.DropdownMenu
@@ -252,6 +253,7 @@ data class TrackActions(
     val onAddToQueue: (Track) -> Unit,
     val onToggleLike: (Track) -> Unit,
     val onAddToPlaylist: (Track) -> Unit,
+    val onStartRadio: ((Track) -> Unit)? = null,
     val onGoToAlbum: ((Track) -> Unit)? = null,
     val onRemove: ((Track) -> Unit)? = null,
     val isLiked: (Track) -> Boolean,
@@ -336,6 +338,7 @@ fun TrackMenu(track: Track, expanded: Boolean, onDismiss: () -> Unit, actions: T
             leadingIcon = { Icon(icon, null, tint = c.textMuted) },
             onClick = { onDismiss(); act() },
         )
+        actions.onStartRadio?.let { radio -> item("Start radio", Icons.Rounded.Radio) { radio(track) } }
         item("Play next", Icons.Rounded.SkipNext) { actions.onPlayNext(track) }
         item("Add to queue", Icons.AutoMirrored.Rounded.QueueMusic) { actions.onAddToQueue(track) }
         val liked = actions.isLiked(track)
