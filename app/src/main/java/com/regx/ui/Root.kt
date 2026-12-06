@@ -105,7 +105,7 @@ private fun RootContent(container: AppContainer, nav: Navigator, cache: UiCache,
         TrackActions(
             onPlayNext = { container.player.playNext(it); toast("Playing next") },
             onAddToQueue = { container.player.addToQueue(it); toast("Added to queue") },
-            onToggleLike = { t -> scope.launch { container.library.setLiked(t, t.id !in liked) } },
+            onToggleLike = { t -> container.setLiked(t, t.id !in liked) { toast("Saved in ReGx; couldn't update YouTube Music") } },
             onAddToPlaylist = { addToPlaylist = listOf(it) },
             onStartRadio = { container.player.startRadio(it); toast("Starting radio") },
             onGoToAlbum = { t -> t.albumId?.let { nav.playerOpen = false; nav.push(Screen.AlbumPage(t.source, it, t.album)) } },
@@ -159,6 +159,7 @@ private fun RootContent(container: AppContainer, nav: Navigator, cache: UiCache,
                                 Screen.Diagnostics -> DiagnosticsScreen()
                                 Screen.Studio -> StudioScreen()
                                 is Screen.Genre -> GenreScreen(s.genre)
+                                Screen.SignIn -> com.regx.ui.screens.SignInScreen()
                             }
                         }
                     }

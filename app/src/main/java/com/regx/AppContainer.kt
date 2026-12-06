@@ -55,10 +55,40 @@ class AppContainer(val app: Application) {
     /** Home recommendations (quick picks, trending), cached on disk. */
     val homeFeed = com.regx.data.HomeFeed({ youtube }, app.filesDir, appScope)
 
+    /** Your YouTube Music account (sign-in, library, likes sync). */
+    val account = com.regx.account.YouTubeAccount(http, app.filesDir, library, appScope)
+
+    /**
+     * An album, playlist or mix page. Albums found through YouTube Music's own API ("browse:…")
+     * and, when signed in, playlists (so private ones and Liked Music open) go through InnerTube;
+     * the rest through NewPipe, with the other as a fallback.
+     */
+    suspend fun collection(id: String): com.regx.model.AlbumDetail {
+        val yt = com.regx.source.youtube.YouTubeParsing
+        if (id.startsWith("browse:")) return account.innerTube.playlist(id.removePrefix("browse:"))
+        val listId = yt.playlistId(id)
+        if (listId != null && account.signedIn) {
+            return runCatching { account.innerTube.playlist(listId) }.getOrElse { youtube.playlist(id) }
+        }
+        return try { youtube.playlist(id) } catch (e: Exception) {
+            if (listId != null) account.innerTube.playlist(listId) else throw e
+        }
+    }
+
+    /** Like/unlike in ReGx, and on YouTube Music when signed in. */
+    fun setLiked(track: com.regx.model.Track, liked: Boolean, onSyncFailed: () -> Unit = {}) {
+        appScope.launch {
+            library.setLiked(track, liked)
+            if (!account.pushLike(track, liked)) onSyncFailed()
+        }
+    }
+
     init {
         // Warm up NewPipe off the main thread so the first tap doesn't pay for class loading.
         appScope.launch(Dispatchers.IO) { youtube }
         // Audio quality preference → stream choice.
         appScope.launch { settings.settings.map { it.audioQuality }.distinctUntilChanged().collect { youtube.preferSmallest = it == AudioQuality.DATA_SAVER } }
+        // Pull library, home and likes from YouTube Music (no-op when signed out or synced recently).
+        account.sync()
     }
 }

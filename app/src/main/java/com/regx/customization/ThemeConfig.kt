@@ -120,7 +120,10 @@ data class Glass(
 // ---- Home ---------------------------------------------------------------------------------------
 
 @Serializable enum class HomeSection(val label: String) {
-    SHORTCUTS("Shortcuts"), RECENT("Recently played"), QUICK_PICKS("Quick picks"), MIXES("Your mixes"),
+    SHORTCUTS("Shortcuts"), RECENT("Recently played"), QUICK_PICKS("Quick picks"),
+    /** Your personal YouTube Music home shelves (shown when signed in). */
+    FOR_YOU("From your YouTube Music"),
+    MIXES("Your mixes"),
     TRENDING("Trending"), PLAYLISTS("Your playlists"), SAVED_ALBUMS("Saved albums"),
 }
 

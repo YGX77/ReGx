@@ -158,7 +158,7 @@ fun AlbumScreen(page: Screen.AlbumPage) {
     val scope = rememberCoroutineScope()
     var retry by remember { mutableIntStateOf(0) }
     val savedIds by env.container.library.savedAlbumIds.collectAsState(emptySet())
-    val state by rememberLoad(page.id, retry) { env.container.youtube.playlist(page.id) }
+    val state by rememberLoad(page.id, retry) { env.container.collection(page.id) }
 
     when (val s = state) {
         Load.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(30.dp)) }

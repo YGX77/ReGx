@@ -22,6 +22,7 @@ sealed interface Screen {
     data object Settings : Screen
     data object Diagnostics : Screen
     data object Studio : Screen
+    data object SignIn : Screen
     data class Genre(val genre: com.regx.ui.screens.Genre) : Screen
 }
 

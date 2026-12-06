@@ -16,6 +16,7 @@ import com.regx.model.Playlist
 import com.regx.model.Source
 import com.regx.model.Track
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 class LibraryRepository(db: ReGxDatabase, private val lrclib: LrcLibApi) {
@@ -33,6 +34,22 @@ class LibraryRepository(db: ReGxDatabase, private val lrclib: LrcLibApi) {
     suspend fun setLiked(track: Track, liked: Boolean) {
         if (liked) { dao.upsertTrack(TrackEntity.of(track)); dao.like(LikedEntity(track.id, System.currentTimeMillis())) }
         else dao.unlike(track.id)
+    }
+
+    /**
+     * Merges YouTube's Liked Music ([remote], newest first): new ones are liked here, keeping
+     * YouTube's order; [removed] ids (unliked on YouTube since the last sync) are unliked here.
+     */
+    suspend fun mergeRemoteLikes(remote: List<Track>, removed: Set<String>) {
+        val have = dao.likedIds().first().toSet()
+        val fresh = remote.filter { it.id !in have }
+        if (fresh.isNotEmpty()) {
+            dao.upsertTracks(fresh.map(TrackEntity::of))
+            // Older than anything liked in ReGx today, in YouTube's order.
+            val base = System.currentTimeMillis() - 1000L * remote.size
+            fresh.forEach { t -> dao.like(LikedEntity(t.id, base - remote.indexOf(t) * 1000L)) }
+        }
+        removed.filter { it in have }.forEach { dao.unlike(it) }
     }
 
     suspend fun createPlaylist(name: String): Long = dao.insertPlaylist(PlaylistEntity(name = name.trim().ifEmpty { "New playlist" }, createdAt = System.currentTimeMillis()))

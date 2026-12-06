@@ -68,9 +68,22 @@ fun LibraryScreen() {
     var grid by rememberSaveable { mutableStateOf(false) }
     var alphabetical by rememberSaveable { mutableStateOf(false) }
 
+    val account by env.container.account.state.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(Unit) { env.container.account.sync() }
     val items = buildList {
-        if (cache.libraryTab == 0) playlists.forEachIndexed { i, p -> add(LibItem("p${p.id}", p.name, "Playlist · ${p.trackCount} songs", p.artworkUri, p.name.lowercase(), i) { env.nav.push(Screen.PlaylistPage(p.id)) }) }
-        if (cache.libraryTab == 1) saved.forEachIndexed { i, a -> add(LibItem("a${a.id}", a.title, "Album · ${a.artist}", a.artworkUri, a.title.lowercase(), i) { env.nav.openAlbum(a) }) }
+        if (cache.libraryTab == 0) {
+            playlists.forEachIndexed { i, p -> add(LibItem("p${p.id}", p.name, "Playlist · ${p.trackCount} songs", p.artworkUri, p.name.lowercase(), i) { env.nav.push(Screen.PlaylistPage(p.id)) }) }
+            if (account.signedIn) account.playlists.forEachIndexed { i, a ->
+                add(LibItem("y${a.id}", a.title, "YouTube Music · ${a.artist}", a.artworkUri, a.title.lowercase(), playlists.size + i) { env.nav.openAlbum(a) })
+            }
+        }
+        if (cache.libraryTab == 1) {
+            saved.forEachIndexed { i, a -> add(LibItem("a${a.id}", a.title, "Album · ${a.artist}", a.artworkUri, a.title.lowercase(), i) { env.nav.openAlbum(a) }) }
+            val savedTitles = saved.map { it.title.lowercase() to it.artist.lowercase() }.toSet()
+            if (account.signedIn) account.albums.filter { (it.title.lowercase() to it.artist.lowercase()) !in savedTitles }.forEachIndexed { i, a ->
+                add(LibItem("y${a.id}", a.title, "Album · ${a.artist}", a.artworkUri, a.title.lowercase(), saved.size + i) { env.nav.openAlbum(a) })
+            }
+        }
     }.let { if (alphabetical) it.sortedBy { i -> i.sortTitle } else it.sortedBy { i -> i.order } }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = env.contentPadding) {
@@ -117,6 +130,13 @@ fun LibraryScreen() {
                         }
                     }
                 } else items(items, key = { it.key }) { i -> ListRow(i.title, i.subtitle, i.art, i.open, artSize = 64.dp) }
+                if (cache.libraryTab != 2 && account.status == com.regx.account.YouTubeAccount.Status.SIGNED_OUT) item {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Have a YouTube Music library? Sign in to see it here.", style = ReGxType.body14, color = c.textMuted, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(12.dp))
+                        com.regx.ui.components.TintButton("Sign in") { env.nav.push(Screen.SignIn) }
+                    }
+                }
                 if (items.isEmpty()) item {
                     if (cache.libraryTab == 0) EmptyState("No playlists yet", "Long-press any song and choose “Add to playlist”, or make one now.", "New playlist" to { newPlaylist = true })
                     else EmptyState("No saved albums", "Tap the heart on an album or playlist page to keep it here.")

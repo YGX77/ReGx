@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,9 @@ fun SettingsScreen() {
 
         // The way into the Customization Studio.
         StudioBanner { env.nav.push(com.regx.ui.Screen.Studio) }
+
+        Section("YouTube Music account")
+        AccountRow()
 
         Section("Audio quality")
         TagRow(listOf("Best", "Data saver"), if (s.audioQuality == AudioQuality.BEST) 0 else 1, {
@@ -121,6 +125,58 @@ private fun Section(title: String) = MonoLabel(title, Modifier.padding(start = 1
 
 @Composable
 private fun Hint(text: String) = Text(text, style = ReGxType.body14, color = ReGx.colors.textMuted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+
+/** Signed out: what signing in gives you, and the button. Signed in: who, last sync, sync and sign out. */
+@Composable
+private fun AccountRow() {
+    val env = LocalScreenEnv.current
+    val c = ReGx.colors
+    val account = env.container.account
+    val s by account.state.collectAsState()
+    var confirmSignOut by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    when (s.status) {
+        com.regx.account.YouTubeAccount.Status.SIGNED_OUT -> {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Not signed in", style = ReGxType.label14, color = c.text)
+                    Text("Sign in to bring your liked songs, playlists, albums and personal recommendations into ReGx. Likes sync both ways.", style = ReGxType.body14, color = c.textMuted)
+                }
+                com.regx.ui.components.TintButton("Sign in") { env.nav.push(com.regx.ui.Screen.SignIn) }
+            }
+        }
+        else -> {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.regx.ui.components.Artwork(s.profile?.photo, s.profile?.name ?: "YouTube Music", Modifier.size(44.dp), androidx.compose.foundation.shape.CircleShape, 44.dp)
+                androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(s.profile?.name ?: "Signed in", style = ReGxType.label14, color = c.text)
+                    val line = when {
+                        s.status == com.regx.account.YouTubeAccount.Status.EXPIRED -> "Sign-in expired. Sign in again to keep syncing."
+                        s.syncing -> "Syncing…"
+                        s.error != null -> s.error!!
+                        s.lastSync > 0 -> "Synced ${android.text.format.DateUtils.getRelativeTimeSpanString(s.lastSync)} · ${s.playlists.size} playlists · ${s.albums.size} albums"
+                        else -> s.profile?.handle ?: "YouTube Music"
+                    }
+                    Text(line, style = ReGxType.body14, color = if (s.status == com.regx.account.YouTubeAccount.Status.EXPIRED) c.accent else c.textMuted)
+                }
+            }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (s.status == com.regx.account.YouTubeAccount.Status.EXPIRED) com.regx.ui.components.TintButton("Sign in again") { account.signOut(); env.nav.push(com.regx.ui.Screen.SignIn) }
+                else com.regx.ui.components.TintButton("Sync now") { account.sync(force = true) }
+                com.regx.ui.components.TintButton("Sign out") { confirmSignOut = true }
+            }
+            Hint("Your session stays on this phone, encrypted, and is only sent to music.youtube.com. Songs still play anonymously. Signing out keeps the likes already in ReGx.")
+        }
+    }
+    if (confirmSignOut) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmSignOut = false },
+        containerColor = c.surface,
+        title = { Text("Sign out of YouTube Music?", style = ReGxType.heading, color = c.text) },
+        text = { Text("ReGx forgets your session and your YouTube playlists and home. Liked songs already in ReGx stay.", style = ReGxType.body14, color = c.textMuted) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmSignOut = false; account.signOut(); env.toast("Signed out") }) { Text("Sign out", color = c.accent, style = ReGxType.label14) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmSignOut = false }) { Text("Cancel", color = c.textMuted, style = ReGxType.label14) } },
+    )
+}
 
 @Composable
 private fun StudioBanner(onOpen: () -> Unit) {

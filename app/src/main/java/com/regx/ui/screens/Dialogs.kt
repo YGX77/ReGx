@@ -73,10 +73,20 @@ fun AddToPlaylistDialog(container: AppContainer, tracks: List<Track>, onDone: (S
         text = {
             Column {
                 TintButton("New playlist", Icons.Rounded.Add) { creating = true }
+                val account by container.account.state.collectAsState()
+                val ytPlaylists = if (account.signedIn) container.account.editablePlaylists else emptyList()
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(playlists, key = { it.id }) { p ->
                         ListRow(p.name, "${p.trackCount} songs", p.artworkUri, {
                             scope.launch { container.library.addToPlaylist(p.id, tracks); onDone("Added to ${p.name}") }
+                        })
+                    }
+                    items(ytPlaylists, key = { "yt" + it.id }) { p ->
+                        ListRow(p.title, "YouTube Music playlist", p.artworkUri, {
+                            scope.launch {
+                                val ok = container.account.addToPlaylist(p, tracks)
+                                onDone(if (ok) "Added to ${p.title} on YouTube Music" else "Couldn't add to ${p.title}")
+                            }
                         })
                     }
                 }

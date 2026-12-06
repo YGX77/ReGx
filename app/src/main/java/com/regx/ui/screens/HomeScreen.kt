@@ -95,7 +95,9 @@ fun HomeScreen() {
     val feed by env.container.homeFeed.feed.collectAsState()
     val feedLoading by env.container.homeFeed.loading.collectAsState()
 
+    val account by env.container.account.state.collectAsState()
     LaunchedEffect(recent.firstOrNull()?.id) { env.container.homeFeed.refreshIfStale(recent) }
+    LaunchedEffect(Unit) { env.container.account.sync() }
 
     val cardWidth: Dp = when (cfg.cardLayout) {
         CardLayout.LARGE_CARDS -> (cfg.artworkSize * 1.3f).dp
@@ -130,6 +132,15 @@ fun HomeScreen() {
                             SectionHeader("Quick picks", if (picks.isNotEmpty()) "Play all" else null, { env.play(picks, 0) }, subtitle = feed?.seedTitle?.let { "Based on $it" })
                         }
                         item("qp") { QuickPicks(picks) }
+                    }
+                }
+                HomeSection.FOR_YOU -> if (account.signedIn) {
+                    account.home.take(6).forEachIndexed { n, shelf ->
+                        val usable = shelf.items.filter { it.videoId != null || it.toAlbum() != null }
+                        if (usable.isEmpty()) return@forEachIndexed
+                        val songs = usable.mapNotNull { it.toTrack() }
+                        header("yt$n", shelf.title, if (songs.size == usable.size) "Play" else null) { env.play(songs, 0) }
+                        item("yt$n-row") { ForYouShelf(usable, songs, cardWidth) }
                     }
                 }
                 HomeSection.MIXES -> {
@@ -263,6 +274,28 @@ private fun TrackShelf(tracks: List<Track>, width: Dp, layout: CardLayout, onPla
             AlbumCard(
                 t.title, if (layout == CardLayout.COMPACT) "" else t.artist, t.artworkUri, { onPlay(i) }, width,
                 overlay = if (playing) ({ PlayingBadge() }) else null,
+            )
+        }
+    }
+}
+
+/** A YouTube Music home shelf: songs play the shelf's songs from there; albums and playlists open. */
+@Composable
+private fun ForYouShelf(items: List<com.regx.source.youtube.InnerTubeParser.Item>, songs: List<Track>, width: Dp) {
+    val env = LocalScreenEnv.current
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        items(items.size, key = { "${items[it].videoId ?: items[it].browseId}@$it" }) { i ->
+            val item = items[i]
+            val track = item.toTrack()
+            val album = item.toAlbum()
+            AlbumCard(
+                item.title, item.artist ?: item.subtitle.orEmpty(), item.thumbnail,
+                {
+                    if (track != null) env.play(songs, songs.indexOfFirst { it.id == track.id }.coerceAtLeast(0))
+                    else if (album != null) env.nav.openAlbum(album)
+                },
+                width,
+                overlay = if (track != null && env.isPlaying(track)) ({ PlayingBadge() }) else null,
             )
         }
     }

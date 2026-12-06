@@ -30,6 +30,7 @@ Run these from `D:\away\tune`.
 These cover theme JSON (round trip, partial/unknown/out-of-range input, presets), the queue store, the LRC parser (timestamps, enhanced word timings, active line) and the
 YouTube helpers (video ids, thumbnails, audio choice).
 
+`InnerTubeLiveCheck` checks the YouTube Music API parser against the real site (home, a playlist, an album), signed out.
 `YouTubeLiveCheck` talks to the real YouTube (search, album, stream resolving and fetching) and only runs when asked:
 
 ```powershell

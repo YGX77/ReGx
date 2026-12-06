@@ -10,7 +10,11 @@ Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQT
 - **YouTube Music only:**
   - Search songs, albums and playlists, plus Browse-all genre pages.
   - Home: shortcuts, recently played, Quick picks (the radio of your last song), "ReGx Mix" cards, trending, your playlists and saved albums.
-  - Built on [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor). No sign-in.
+  - Built on [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) and YouTube Music's own web API.
+- **Optional YouTube Music sign-in** (Settings › YouTube Music account):
+  - Your playlists and albums appear in Library, your personal shelves in Home ("From your YouTube Music"), and private playlists open.
+  - Liked songs sync both ways; songs can be added to your YouTube playlists.
+  - You sign in on Google's own page; the session is kept on the phone, encrypted with an Android Keystore key, and only sent to music.youtube.com. Playback stays anonymous.
 - **Fast playback:**
   - Streams resolve in about 0.25–0.4 s instead of about 1.3 s, because the metadata calls NewPipe makes aren't needed for audio.
   - The next two songs are resolved, and the first 512 KB of the next one cached, while the current song plays.
@@ -38,7 +42,8 @@ Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQT
 
 | Package | What it does |
 |---|---|
-| `source/youtube` | `YouTubeMusic` (NewPipe Extractor search, playlists, stream resolving) and `NewPipeDownloader` |
+| `source/youtube` | `YouTubeMusic` (NewPipe Extractor search, playlists, stream resolving), `NewPipeDownloader`, and `InnerTube` (YouTube Music's web API: account library, home, likes, album pages) |
+| `account` | `YouTubeAccount` (sign-in state, library cache, likes sync) and `CookieVault` (Keystore-encrypted session) |
 | `lyrics` | `LrcLibApi` and `LrcParser` (LRC and enhanced LRC, active line, word timing) |
 | `customization` | `ThemeConfig` (every Studio setting, versioned JSON), presets, `CustomizationRepository` |
 | `data` | Room database (`ReGxDatabase`), `LibraryRepository`, DataStore `SettingsRepository` |

@@ -223,6 +223,12 @@ object YouTubeParsing {
     /** YouTube Music radio for a song. */
     fun mixUrl(videoId: String) = "https://www.youtube.com/watch?v=$videoId&list=RDAMVM$videoId"
 
+    fun playlistUrl(listId: String) = "https://www.youtube.com/playlist?list=$listId"
+
+    /** "…playlist?list=ID" → ID (null for mixes and watch URLs). */
+    fun playlistId(url: String?): String? =
+        url?.takeIf { it.contains("/playlist?") }?.let { Regex("[?&]list=([A-Za-z0-9_-]+)").find(it)?.groupValues?.get(1) }
+
     fun videoThumbnail(videoId: String) = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
 
     /** "…watch?v=ID&…", "music.youtube.com/watch?v=ID", "youtu.be/ID", "ytm://ID", "yt:ID" → ID. */
