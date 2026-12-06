@@ -17,7 +17,7 @@ Run these from `D:\away\tune`.
 ```
 
 - `app/build/outputs/apk/debug/app-debug.apk`: installs as `com.regx.app.debug`, next to the release build.
-- `app/build/outputs/apk/release/app-release.apk`: R8-minified, about 6 MB. Without a `keystore.properties`
+- `app/build/outputs/apk/release/app-release.apk`: R8-minified, about 8.5 MB. Without a `keystore.properties`
   file it is signed with the debug key, which is fine for testing but not for distribution.
   Release signing works the same way as in Pocket Browser's BUILD.md.
 
@@ -45,4 +45,5 @@ connect the phone, then run:
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r app\build\outputs\apk\release\app-release.apk
 ```
 
-On first use, the Library › Local tab asks for permission to read the music files on the phone.
+ReGx needs no storage permission: it plays YouTube Music only. On Xiaomi phones, turn off battery
+optimisation for ReGx (Settings › Reliability in the app has a shortcut) so background playback isn't stopped.

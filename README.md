@@ -47,7 +47,7 @@ Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQT
 
 See [BUILD.md](BUILD.md) to build and install.
 
-Bundled fonts: Inter and Geist Mono, both under the SIL Open Font License 1.1 (see [licenses/](licenses)).
+Bundled fonts: Inter, Geist Mono, Manrope, Outfit, Plus Jakarta Sans and Space Grotesk, all under the SIL Open Font License 1.1 (see [licenses/](licenses)).
 
-ReGx is not affiliated with YouTube/Google, the Internet Archive or LRCLIB. YouTube Music support is unofficial,
+ReGx is not affiliated with YouTube/Google or LRCLIB. YouTube Music support is unofficial,
 goes against YouTube's terms of service, and may break when YouTube changes. Updating NewPipe Extractor usually fixes it.
