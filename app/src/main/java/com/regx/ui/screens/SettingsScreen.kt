@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.regx.BuildConfig
 import com.regx.data.Settings
-import com.regx.data.ThemeMode
 import com.regx.data.AudioQuality
 import com.regx.ui.LocalScreenEnv
 import com.regx.ui.components.MonoLabel
@@ -29,6 +28,16 @@ import com.regx.ui.components.TopBar
 import com.regx.ui.theme.ReGx
 import com.regx.ui.theme.ReGxType
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import com.regx.ui.components.tappable
 
 @Composable
 fun SettingsScreen() {
@@ -43,8 +52,8 @@ fun SettingsScreen() {
         TopBar("Settings", onBack = { env.nav.back() })
         Text("Settings", style = ReGxType.title, color = c.text, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 
-        Section("Appearance")
-        TagRow(listOf("Dark", "Light", "System"), ThemeMode.entries.indexOf(s.theme), { scope.launch { repo.setTheme(ThemeMode.entries[it]) } })
+        // The way into the Customization Studio.
+        StudioBanner { env.nav.push(com.regx.ui.Screen.Studio) }
 
         Section("Audio quality")
         TagRow(listOf("Best", "Data saver"), if (s.audioQuality == AudioQuality.BEST) 0 else 1, {
@@ -112,3 +121,22 @@ private fun Section(title: String) = MonoLabel(title, Modifier.padding(start = 1
 
 @Composable
 private fun Hint(text: String) = Text(text, style = ReGxType.body14, color = ReGx.colors.textMuted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+
+@Composable
+private fun StudioBanner(onOpen: () -> Unit) {
+    val c = ReGx.colors
+    Row(
+        Modifier.padding(16.dp).fillMaxWidth()
+            .clip(com.regx.ui.theme.ReGxShapes.lg)
+            .background(Brush.linearGradient(listOf(c.accent, lerp(c.accent, Color(0xFFB06DE3), 0.7f))))
+            .tappable(onOpen)
+            .padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Customization Studio", style = ReGxType.heading, color = c.onAccent)
+            Text("Themes, colours, glass, layouts, motion and fonts. Make ReGx yours.", style = ReGxType.body14, color = c.onAccent.copy(alpha = 0.85f))
+        }
+        Icon(Icons.Rounded.Palette, null, tint = c.onAccent, modifier = Modifier.size(36.dp))
+    }
+}

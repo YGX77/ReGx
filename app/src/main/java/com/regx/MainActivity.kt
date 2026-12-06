@@ -6,17 +6,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import com.regx.data.Settings
-import com.regx.data.ThemeMode
 import com.regx.ui.Navigator
 import com.regx.ui.ReGxRoot
 import com.regx.ui.UiCache
-import com.regx.ui.theme.ReGxTheme
 
 class MainActivity : ComponentActivity() {
     private val nav = Navigator()
@@ -28,14 +24,14 @@ class MainActivity : ComponentActivity() {
         container.player.connect()
         handle(intent)
         setContent {
-            val settings by container.settings.settings.collectAsState(Settings())
-            val dark = when (settings.theme) { ThemeMode.DARK -> true; ThemeMode.LIGHT -> false; ThemeMode.SYSTEM -> isSystemInDarkTheme() }
+            val cfg by container.customization.config.collectAsState()
+            val dark = remember(cfg.appearance) { com.regx.ui.theme.buildColors(cfg.appearance, null).isDark }
             LaunchedEffect(dark) {
                 val bars = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                 else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
-            ReGxTheme(dark) { ReGxRoot(container, remember { nav }, remember { cache }) }
+            ReGxRoot(container, remember { nav }, remember { cache })
         }
     }
 

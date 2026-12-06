@@ -50,6 +50,10 @@ class AppContainer(val app: Application) {
     val lrclib = LrcLibApi(http)
     val library = LibraryRepository(db, lrclib)
     val player = PlayerConnection(app, appScope, library, { youtube }, settings, QueueStore(app.filesDir))
+    /** The active look and saved themes (read before the first frame). */
+    val customization = com.regx.customization.CustomizationRepository(app, appScope).also { it.loadBlocking() }
+    /** Home recommendations (quick picks, trending), cached on disk. */
+    val homeFeed = com.regx.data.HomeFeed({ youtube }, app.filesDir, appScope)
 
     init {
         // Warm up NewPipe off the main thread so the first tap doesn't pay for class loading.

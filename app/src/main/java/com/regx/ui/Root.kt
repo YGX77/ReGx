@@ -1,67 +1,60 @@
 package com.regx.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.regx.AppContainer
+import com.regx.customization.MiniLayout
+import com.regx.customization.NavBackground
+import com.regx.customization.ThemeConfig
 import com.regx.model.Track
-import com.regx.playback.PlayerState
-import com.regx.ui.components.Artwork
+import com.regx.ui.color.rememberArtworkPalette
 import com.regx.ui.components.TrackActions
 import com.regx.ui.screens.AddToPlaylistDialog
 import com.regx.ui.screens.AlbumScreen
+import com.regx.ui.screens.DiagnosticsScreen
+import com.regx.ui.screens.GenreScreen
 import com.regx.ui.screens.HomeScreen
 import com.regx.ui.screens.LibraryScreen
 import com.regx.ui.screens.NowPlayingScreen
@@ -70,27 +63,43 @@ import com.regx.ui.screens.SearchScreen
 import com.regx.ui.screens.SettingsScreen
 import com.regx.ui.screens.TrackListKind
 import com.regx.ui.screens.TrackListScreen
+import com.regx.ui.studio.StudioScreen
+import com.regx.ui.theme.LocalNowPlayingPalette
 import com.regx.ui.theme.ReGx
-import com.regx.ui.theme.ReGxShapes
-import com.regx.ui.theme.ReGxType
+import com.regx.ui.theme.ReGxTheme
+import com.regx.ui.theme.glassSurface
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.sin
 
+/** Haze captured from the background layer, so cards can blur what's behind them. */
+val LocalBackgroundHaze = staticCompositionLocalOf<HazeState?> { null }
+
+/** Theme + palette + app chrome. */
 @Composable
 fun ReGxRoot(container: AppContainer, nav: Navigator, cache: UiCache) {
+    val cfg by container.customization.config.collectAsStateWithLifecycle()
+    val player by container.player.state.collectAsStateWithLifecycle()
+    val palette = rememberArtworkPalette(player.current?.artworkUri)
+    ReGxTheme(cfg, palette) { RootContent(container, nav, cache, cfg) }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun RootContent(container: AppContainer, nav: Navigator, cache: UiCache, cfg: ThemeConfig) {
     val c = ReGx.colors
+    val motion = ReGx.motion
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val player by container.player.state.collectAsStateWithLifecycle()
     val liked by container.library.likedIds.collectAsState(emptySet())
-    val settings by container.settings.settings.collectAsState(com.regx.data.Settings())
     var addToPlaylist by remember { mutableStateOf<List<Track>?>(null) }
     val toast = remember { makeToast(context) }
-    val haze = remember { HazeState() }
+    val contentHaze = remember { HazeState() }
+    val backgroundHaze = remember { HazeState() }
+    val saveable = rememberSaveableStateHolder()
 
     val actions = remember(liked) {
         TrackActions(
@@ -106,115 +115,138 @@ fun ReGxRoot(container: AppContainer, nav: Navigator, cache: UiCache) {
 
     BackHandler(enabled = nav.canGoBack) { nav.back() }
 
+    // If the selected tab gets hidden in the Studio, fall back to Home.
+    LaunchedEffect(cfg.navigation.visibleTabs) {
+        if (cfg.navigation.visibleTabs.none { it.toTab() == nav.tab }) nav.select(Tab.HOME)
+    }
+
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val bottomPad = navInset + 64.dp + (if (player.current != null) 68.dp else 0.dp) + 16.dp
+    val m = cfg.miniPlayer
+    val miniHeight = if (player.current == null) 0.dp
+    else (if (m.layout == MiniLayout.PILL) minOf(m.height, 58) else m.height).dp + (if (m.layout == MiniLayout.BAR) 0.dp else 8.dp)
+    val bottomPad = navInset + cfg.navigation.height.dp + miniHeight + 16.dp
     val env = ScreenEnv(container, nav, cache, actions, player, liked, PaddingValues(top = topInset, bottom = bottomPad), toast)
 
-    Box(Modifier.fillMaxSize().background(c.bg)) {
-        Box(Modifier.fillMaxSize().hazeSource(haze)) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalScreenEnv provides env) {
-                when (val s = nav.current) {
-                    Screen.Home -> HomeScreen()
-                    Screen.Search -> SearchScreen()
-                    Screen.Library -> LibraryScreen()
-                    is Screen.AlbumPage -> AlbumScreen(s)
-                    is Screen.PlaylistPage -> TrackListScreen(TrackListKind.Playlist(s.playlistId))
-                    Screen.Liked -> TrackListScreen(TrackListKind.Liked)
-                    Screen.History -> TrackListScreen(TrackListKind.History)
-                    Screen.Settings -> SettingsScreen()
-                    Screen.Diagnostics -> com.regx.ui.screens.DiagnosticsScreen()
+    SharedTransitionLayout(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(c.bg)) {
+            // Background layer: the theme gradient (also what glass cards blur).
+            ScreenGradient(Modifier.fillMaxSize().hazeSource(backgroundHaze))
+
+            Box(Modifier.fillMaxSize().hazeSource(contentHaze)) {
+                CompositionLocalProvider(LocalScreenEnv provides env, LocalBackgroundHaze provides backgroundHaze) {
+                    AnimatedContent(
+                        targetState = nav.current,
+                        transitionSpec = {
+                            if (motion.screenTransitions) {
+                                (fadeIn(motion.tween(260)) + slideInHorizontally(motion.tween(300)) { it / 12 }) togetherWith
+                                    (fadeOut(motion.tween(180)) + slideOutHorizontally(motion.tween(300)) { -it / 16 })
+                            } else fadeIn(motion.tween(0)) togetherWith fadeOut(motion.tween(0))
+                        },
+                        label = "screens",
+                    ) { s ->
+                        // Keeps each screen's scroll position when you come back to it.
+                        saveable.SaveableStateProvider(s.toString()) {
+                            when (s) {
+                                Screen.Home -> HomeScreen()
+                                Screen.Search -> SearchScreen()
+                                Screen.Library -> LibraryScreen()
+                                is Screen.AlbumPage -> AlbumScreen(s)
+                                is Screen.PlaylistPage -> TrackListScreen(TrackListKind.Playlist(s.playlistId))
+                                Screen.Liked -> TrackListScreen(TrackListKind.Liked)
+                                Screen.History -> TrackListScreen(TrackListKind.History)
+                                Screen.Settings -> SettingsScreen()
+                                Screen.Diagnostics -> DiagnosticsScreen()
+                                Screen.Studio -> StudioScreen()
+                                is Screen.Genre -> GenreScreen(s.genre)
+                            }
+                        }
+                    }
                 }
             }
-        }
 
-        // Persistent chrome, frosted over the content.
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .hazeEffect(haze, HazeStyle(backgroundColor = c.bg, tint = HazeTint(c.bg.copy(alpha = 0.72f)), blurRadius = 24.dp))
-        ) {
-            if (player.current != null) MiniPlayer(player, container, onOpen = { nav.playerOpen = true })
-            BottomNav(nav)
-            Box(Modifier.navigationBarsPadding())
-        }
-
-        AnimatedVisibility(
-            visible = nav.playerOpen && player.current != null,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
-        ) {
-            NowPlayingScreen(container, player, liked, actions, settings.lyricsFirst, onClose = { nav.playerOpen = false }, onQueue = { nav.queueOpen = true }, onAddToPlaylist = { addToPlaylist = listOf(it) })
-        }
-        if (nav.queueOpen) QueueSheet(player, container, onDismiss = { nav.queueOpen = false })
-        addToPlaylist?.let { tracks -> AddToPlaylistDialog(container, tracks, onDone = { msg -> addToPlaylist = null; if (msg != null) toast(msg) }) }
-    }
-}
-
-@Composable
-private fun MiniPlayer(state: PlayerState, container: AppContainer, onOpen: () -> Unit) {
-    val c = ReGx.colors
-    val t = state.current ?: return
-    val drag = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    val progress = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
-    Column(
-        Modifier.fillMaxWidth().background(c.accentSubtle.copy(alpha = 0.82f))
-            .pointerInput(Unit) {
-                // Swipe ← next, → previous, ↑ open.
-                var dx = 0f; var dy = 0f
-                detectDragGestures(
-                    onDragStart = { dx = 0f; dy = 0f },
-                    onDragEnd = {
-                        val t1 = 64.dp.toPx()
-                        when {
-                            dy < -t1 && kotlin.math.abs(dy) > kotlin.math.abs(dx) -> onOpen()
-                            dx < -t1 -> container.player.next()
-                            dx > t1 -> container.player.previous()
-                        }
-                        scope.launch { drag.animateTo(0f) }
-                    },
-                    onDragCancel = { scope.launch { drag.animateTo(0f) } },
-                ) { _, d -> dx += d.x; dy += d.y; scope.launch { drag.snapTo(dx.coerceIn(-120f, 120f)) } }
-            }
-            .clickable(onClick = onOpen)
-    ) {
-        Box(Modifier.fillMaxWidth().height(2.dp).background(c.border)) {
-            Box(Modifier.fillMaxWidth(progress).height(2.dp).background(c.accent))
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).graphicsLayer { translationX = drag.value },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Artwork(t.artworkUri, t.title, Modifier.size(44.dp))
-            Column(Modifier.weight(1f)) {
-                Text(t.title, style = ReGxType.label14, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(t.artist, style = ReGxType.label13, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            IconButton(onClick = { container.player.toggle() }) {
-                Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) "Pause" else "Play", tint = c.accent, modifier = Modifier.size(28.dp))
-            }
-            IconButton(onClick = { container.player.next() }) { Icon(Icons.Rounded.SkipNext, "Next", tint = c.text, modifier = Modifier.size(26.dp)) }
-        }
-    }
-}
-
-@Composable
-private fun BottomNav(nav: Navigator) {
-    val c = ReGx.colors
-    Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-        @Composable
-        fun item(tab: Tab, on: ImageVector, off: ImageVector, label: String) {
-            val active = nav.tab == tab
-            Box(Modifier.weight(1f).fillMaxWidth().height(64.dp).clickable { nav.select(tab) }, contentAlignment = Alignment.Center) {
+            // Bottom chrome: mini player + navigation.
+            val navBg = cfg.navigation.background
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(
+                    if (navBg == NavBackground.GRADIENT_FADE) Modifier.background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to c.bg.copy(alpha = 0.82f), 1f to c.bg))
+                    else Modifier
+                )
+            ) {
+                AnimatedVisibility(
+                    visible = player.current != null && !nav.playerOpen,
+                    enter = fadeIn(motion.tween(200)) + slideInVertically(motion.tween(260)) { it / 2 },
+                    exit = fadeOut(motion.tween(150)),
+                ) {
+                    val t = player.current
+                    MiniPlayer(
+                        state = player, liked = t != null && t.id in liked, cfg = cfg, palette = LocalNowPlayingPalette.current, haze = contentHaze,
+                        onOpen = { nav.playerOpen = true },
+                        onToggle = { container.player.toggle() },
+                        onNext = { container.player.next() },
+                        onPrevious = { container.player.previous() },
+                        onLike = { t?.let(actions.onToggleLike) },
+                        artModifier = if (motion.artworkTransitions) Modifier.sharedElement(rememberSharedContentState("np-art"), this@AnimatedVisibility) else Modifier,
+                    )
+                }
                 Box(
-                    Modifier.width(64.dp).height(32.dp).clip(ReGxShapes.lg).background(if (active) c.accentSubtle else c.bg.copy(alpha = 0f)),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(if (active) on else off, label, tint = if (active) c.accent else c.textDim, modifier = Modifier.size(22.dp)) }
+                    Modifier.fillMaxWidth().then(
+                        when (navBg) {
+                            NavBackground.GLASS -> Modifier.glassSurface(contentHaze, cfg, cfg.glass.navigation, c.bg, androidx.compose.foundation.shape.RoundedCornerShape(0.dp), c.isDark)
+                            NavBackground.SOLID -> Modifier.background(c.bg)
+                            NavBackground.GRADIENT_FADE -> Modifier
+                        }
+                    )
+                ) {
+                    Column {
+                        NavBar(cfg.navigation, nav.tab) { nav.select(it) }
+                        Box(Modifier.navigationBarsPadding())
+                    }
+                }
             }
+
+            AnimatedVisibility(
+                visible = nav.playerOpen && player.current != null,
+                enter = slideInVertically(motion.tween(340)) { it } + fadeIn(motion.tween(200)),
+                exit = slideOutVertically(motion.tween(300)) { it } + fadeOut(motion.tween(200)),
+            ) {
+                NowPlayingScreen(
+                    container, player, liked, actions, cfg,
+                    onClose = { nav.playerOpen = false },
+                    onQueue = { nav.queueOpen = true },
+                    onAddToPlaylist = { addToPlaylist = listOf(it) },
+                    sharedArt = if (motion.artworkTransitions) Modifier.sharedElement(rememberSharedContentState("np-art"), this@AnimatedVisibility) else Modifier,
+                )
+            }
+            if (nav.queueOpen) QueueSheet(player, container, onDismiss = { nav.queueOpen = false })
+            addToPlaylist?.let { tracks -> AddToPlaylistDialog(container, tracks, onDone = { msg -> addToPlaylist = null; if (msg != null) toast(msg) }) }
         }
-        item(Tab.HOME, Icons.Rounded.Home, Icons.Outlined.Home, "Home")
-        item(Tab.SEARCH, Icons.Rounded.Search, Icons.Rounded.Search, "Search")
-        item(Tab.LIBRARY, Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic, "Library")
+    }
+}
+
+/** The theme's background gradient (Appearance › gradient), at its angle and strength. */
+@Composable
+fun ScreenGradient(modifier: Modifier = Modifier) {
+    val c = ReGx.colors
+    val cfg = ReGx.config.appearance
+    if (c.gradient.alpha <= 0f) { Box(modifier); return }
+    BoxWithConstraints(modifier) {
+        val density = LocalDensity.current
+        val w = with(density) { maxWidth.toPx() }
+        val h = with(density) { maxHeight.toPx() }
+        val rad = Math.toRadians(cfg.gradientAngle.toDouble() - 90)
+        val len = maxOf(w, h)
+        val center = Offset(w / 2, h / 2)
+        val dx = (cos(rad) * len / 2).toFloat()
+        val dy = (sin(rad) * len / 2).toFloat()
+        val second = if (c.gradientSecond.alpha > 0f) c.gradientSecond else Color.Transparent
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.linearGradient(
+                    0f to c.gradient, 0.42f to second.copy(alpha = second.alpha * 0.6f), 0.78f to Color.Transparent,
+                    start = Offset(center.x - dx, center.y - dy), end = Offset(center.x + dx, center.y + dy),
+                )
+            )
+        )
     }
 }

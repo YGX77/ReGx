@@ -21,6 +21,8 @@ sealed interface Screen {
     data object History : Screen
     data object Settings : Screen
     data object Diagnostics : Screen
+    data object Studio : Screen
+    data class Genre(val genre: com.regx.ui.screens.Genre) : Screen
 }
 
 private fun Tab.root(): Screen = when (this) { Tab.HOME -> Screen.Home; Tab.SEARCH -> Screen.Search; Tab.LIBRARY -> Screen.Library }

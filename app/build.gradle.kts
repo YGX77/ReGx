@@ -108,6 +108,8 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.haze)
     implementation(libs.newpipe.extractor)
+    implementation(libs.palette)
+    implementation(libs.reorderable)
     coreLibraryDesugaring(libs.desugar)
 
     testImplementation(libs.junit)

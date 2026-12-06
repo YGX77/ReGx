@@ -1,7 +1,10 @@
 package com.regx.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,147 +13,335 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.regx.customization.CardLayout
+import com.regx.customization.HomeSection
 import com.regx.model.Album
-import com.regx.ui.theme.ReGxShapes
+import com.regx.model.Source
+import com.regx.model.Track
+import com.regx.source.youtube.YouTubeParsing
 import com.regx.ui.LocalScreenEnv
 import com.regx.ui.Screen
 import com.regx.ui.Tab
+import com.regx.ui.color.rememberArtworkPalette
 import com.regx.ui.components.AlbumCard
-import com.regx.ui.components.AppBar
+import com.regx.ui.components.Artwork
+import com.regx.ui.components.EqualizerBars
+import com.regx.ui.components.MonoLabel
 import com.regx.ui.components.QuickTile
 import com.regx.ui.components.SectionHeader
-import com.regx.ui.components.TagRow
+import com.regx.ui.components.SkeletonCard
 import com.regx.ui.components.TintButton
 import com.regx.ui.components.TrackRow
+import com.regx.ui.components.tappable
 import com.regx.ui.theme.ReGx
+import com.regx.ui.theme.ReGxShapes
 import com.regx.ui.theme.ReGxType
+import java.util.Calendar
 
-private data class Shortcut(val title: String, val art: String?, val solid: Boolean = false, val open: () -> Unit)
+private data class Shortcut(val key: String, val title: String, val art: String?, val solid: Boolean = false, val icon: androidx.compose.ui.graphics.vector.ImageVector? = null, val open: () -> Unit)
 
-/** Home, "your music first": shortcuts, recently played, playlists — then YouTube Music. */
+private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+    in 5..11 -> "Good morning"
+    in 12..16 -> "Good afternoon"
+    in 17..21 -> "Good evening"
+    else -> "Good night"
+}
+
+/**
+ * Home, "your music first": greeting, shortcut grid, then the sections in the order and
+ * visibility set in Studio › Home (recently played, quick picks, mixes, trending, playlists,
+ * saved albums).
+ */
 @Composable
 fun HomeScreen() {
     val env = LocalScreenEnv.current
     val c = ReGx.colors
+    val cfg = ReGx.config.home
     val lib = env.container.library
-    val recent by lib.recent(30).collectAsState(emptyList())
+    val recent by lib.recent(40).collectAsState(emptyList())
     val playlists by lib.playlists.collectAsState(emptyList())
     val saved by lib.savedAlbums.collectAsState(emptyList())
-    val likedCount = env.likedIds.size
-    val settings by env.container.settings.settings.collectAsState(com.regx.data.Settings())
+    val feed by env.container.homeFeed.feed.collectAsState()
+    val feedLoading by env.container.homeFeed.loading.collectAsState()
 
-    val shortcuts = buildList {
-        add(Shortcut("Liked songs", null, solid = true) { env.nav.push(Screen.Liked) })
-        playlists.take(2).forEach { p -> add(Shortcut(p.name, p.artworkUri) { env.nav.push(Screen.PlaylistPage(p.id)) }) }
-        saved.take(2).forEach { a -> add(Shortcut(a.title, a.artworkUri) { env.nav.openAlbum(a) }) }
-        recent.filter { it.albumId != null }.distinctBy { it.albumId }.forEach { t ->
-            if (size < 6 && none { s -> s.title == (t.album ?: t.title) }) add(Shortcut(t.album ?: t.title, t.artworkUri) { env.nav.push(Screen.AlbumPage(t.source, t.albumId!!, t.album)) })
-        }
-    }.take(6)
-    val isNew = recent.isEmpty() && playlists.isEmpty() && saved.isEmpty() && likedCount == 0
+    LaunchedEffect(recent.firstOrNull()?.id) { env.container.homeFeed.refreshIfStale(recent) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = env.contentPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { AppBar("ReGx", Icons.Outlined.Settings, "Settings") { env.nav.push(Screen.Settings) } }
+    val cardWidth: Dp = when (cfg.cardLayout) {
+        CardLayout.LARGE_CARDS -> (cfg.artworkSize * 1.3f).dp
+        CardLayout.COMPACT -> (cfg.artworkSize * 0.75f).dp
+        else -> cfg.artworkSize.dp
+    }
+    val isNew = recent.isEmpty() && playlists.isEmpty() && saved.isEmpty() && env.likedIds.isEmpty()
 
-        if (isNew) item {
-            Box(Modifier.padding(16.dp)) {
-                androidx.compose.foundation.layout.Column(
-                    Modifier.fillMaxWidth().clip(ReGxShapes.lg).background(c.surface).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text("Welcome to ReGx", style = ReGxType.heading, color = c.text)
-                    Text("Search YouTube Music to start. Your history, likes and playlists show up here.", style = ReGxType.body14, color = c.textMuted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TintButton("Search YouTube Music") { env.nav.select(Tab.SEARCH) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = env.contentPadding, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item { HomeHeader() }
+        if (isNew) item { Welcome() }
+
+        cfg.visibleSections.forEach { section ->
+            when (section) {
+                HomeSection.SHORTCUTS -> if (!isNew) item("shortcuts") {
+                    Shortcuts(buildShortcuts(env, recent, playlists, saved, cfg.shortcutCount))
+                }
+                HomeSection.RECENT -> if (recent.isNotEmpty()) {
+                    val list = recent.take(cfg.recentCount)
+                    header("recent", "Recently played", "History") { env.nav.push(Screen.History) }
+                    if (cfg.recentAsList || cfg.cardLayout == CardLayout.LIST) {
+                        items(list.take(6), key = { "r" + it.id }) { t -> TrackRow(t, env.isPlaying(t), { env.play(list, list.indexOf(t)) }, env.actions, isPlayingNow = env.player.isPlaying) }
+                    } else item("recent-row") {
+                        TrackShelf(list, cardWidth, cfg.cardLayout) { i -> env.play(list, i) }
+                    }
+                }
+                HomeSection.QUICK_PICKS -> {
+                    val picks = feed?.quickPicks.orEmpty().take(cfg.quickPicksCount)
+                    if (picks.isNotEmpty() || (feedLoading && recent.isNotEmpty())) {
+                        item("qp-h") {
+                            Spacer(Modifier.height(14.dp))
+                            SectionHeader("Quick picks", if (picks.isNotEmpty()) "Play all" else null, { env.play(picks, 0) }, subtitle = feed?.seedTitle?.let { "Based on $it" })
+                        }
+                        item("qp") { QuickPicks(picks) }
+                    }
+                }
+                HomeSection.MIXES -> {
+                    val seeds = recent.filter { YouTubeParsing.videoId(it.streamUri) != null }.distinctBy { it.artist.lowercase() }.take(cfg.mixesCount)
+                    if (seeds.isNotEmpty()) {
+                        header("mixes", "Your mixes", null) {}
+                        item("mixes-row") {
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                items(seeds, key = { "m" + it.id }) { seed -> MixCard(seed, cardWidth) }
+                            }
+                        }
+                    }
+                }
+                HomeSection.TRENDING -> {
+                    val trending = feed?.trending.orEmpty().take(cfg.trendingCount)
+                    if (trending.isNotEmpty() || feedLoading) {
+                        header("trend", "Trending now", if (trending.isNotEmpty()) "Play" else null) { env.play(trending, 0) }
+                        item("trend-row") {
+                            if (trending.isEmpty()) SkeletonRow(cardWidth) else TrackShelf(trending, cardWidth, cfg.cardLayout) { i -> env.play(trending, i) }
+                        }
+                    }
+                }
+                HomeSection.PLAYLISTS -> if (playlists.isNotEmpty()) {
+                    header("pl", "Your playlists", "See all") { env.cache.libraryTab = 0; env.nav.select(Tab.LIBRARY) }
+                    item("pl-row") {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            items(playlists, key = { "p" + it.id }) { p -> AlbumCard(p.name, "${p.trackCount} songs", p.artworkUri, { env.nav.push(Screen.PlaylistPage(p.id)) }, cardWidth) }
+                        }
+                    }
+                }
+                HomeSection.SAVED_ALBUMS -> if (saved.isNotEmpty()) {
+                    header("sa", "Saved albums", "See all") { env.cache.libraryTab = 1; env.nav.select(Tab.LIBRARY) }
+                    item("sa-row") {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            items(saved, key = { "s" + it.id }) { a -> AlbumCard(a.title, a.artist, a.artworkUri, { env.nav.openAlbum(a) }, cardWidth) }
+                        }
                     }
                 }
             }
-        } else item {
-            // 2-column grid of shortcuts.
-            androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                shortcuts.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { s -> QuickTile(s.title, s.art, s.open, Modifier.weight(1f), solid = s.solid) }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
         }
-
-        if (recent.isNotEmpty()) {
-            item { Spacer(Modifier.height(12.dp)); SectionHeader("Recently played", "History", { env.nav.push(Screen.History) }) }
-            val shown = recent.take(4)
-            items(shown, key = { "r" + it.id }) { t ->
-                TrackRow(t, env.isPlaying(t), onClick = { env.play(shown, shown.indexOf(t)) }, actions = env.actions)
-            }
-        }
-
-        if (playlists.isNotEmpty()) {
-            item { Spacer(Modifier.height(12.dp)); SectionHeader("Your playlists", "See all", { env.cache.libraryTab = 0; env.nav.select(Tab.LIBRARY) }) }
-            item {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(playlists, key = { it.id }) { p -> AlbumCard(p.name, "${p.trackCount} songs", p.artworkUri, { env.nav.push(Screen.PlaylistPage(p.id)) }) }
-                }
-            }
-        }
-
-        run {
-            item { Spacer(Modifier.height(12.dp)); SectionHeader("From YouTube Music", "Search", { env.cache.searchTab = 1; env.nav.select(Tab.SEARCH) }) }
-            item { YouTubeShelf() }
-        }
-
     }
 }
 
-/** Trending music on YouTube (falls back to a "top hits" search where the chart is empty). Tap plays the shelf. */
+private fun LazyListScope.header(key: String, title: String, action: String?, onAction: () -> Unit) {
+    item("$key-h") {
+        Spacer(Modifier.height(14.dp))
+        SectionHeader(title, action, onAction)
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
 @Composable
-private fun YouTubeShelf() {
+private fun HomeHeader() {
     val env = LocalScreenEnv.current
     val c = ReGx.colors
-    var error by remember { mutableStateOf(false) }
-    var retry by remember { mutableIntStateOf(0) }
-    LaunchedEffect(retry) {
-        if (env.cache.ytShelf != null) return@LaunchedEffect
-        error = false
-        try {
-            val yt = env.container.youtube
-            env.cache.ytShelf = runCatching { yt.trending() }.getOrDefault(emptyList()).ifEmpty { yt.searchSongs("top hits") }.take(20)
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            error = true
+    val cfg = ReGx.config.home
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The ReGx mark doubles as the way into the Customization Studio.
+        Box(
+            Modifier.size(36.dp).clip(CircleShape)
+                .background(Brush.linearGradient(listOf(c.accent, lerp(c.accent, Color(0xFFB06DE3), 0.7f))))
+                .tappable({ env.nav.push(Screen.Studio) }),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Rounded.GraphicEq, "Customization Studio", tint = c.onAccent, modifier = Modifier.size(20.dp)) }
+        Spacer(Modifier.width(12.dp))
+        Text(if (cfg.greeting) greeting() else "Home", style = ReGxType.title, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        IconButton(onClick = { env.nav.push(Screen.History) }) { Icon(Icons.Rounded.History, "History", tint = c.text) }
+        IconButton(onClick = { env.nav.push(Screen.Settings) }) { Icon(Icons.Outlined.Settings, "Settings", tint = c.text) }
+    }
+}
+
+@Composable
+private fun Welcome() {
+    val env = LocalScreenEnv.current
+    val c = ReGx.colors
+    Column(
+        Modifier.padding(16.dp).fillMaxWidth().clip(ReGxShapes.lg)
+            .background(Brush.linearGradient(listOf(c.accentSubtle, c.surface)))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Welcome to ReGx", style = ReGxType.heading, color = c.text)
+        Text("Search YouTube Music to start. Your history, likes, mixes and playlists build up here.", style = ReGxType.body14, color = c.textMuted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TintButton("Search") { env.nav.select(Tab.SEARCH) }
+            TintButton("Make it yours") { env.nav.push(Screen.Studio) }
         }
     }
-    val items = env.cache.ytShelf
-    when {
-        items != null -> LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(items.size, key = { items[it].id }) { i -> val t = items[i]; AlbumCard(t.title, t.artist, t.artworkUri, { env.play(items, i) }) }
+}
+
+private fun buildShortcuts(
+    env: com.regx.ui.ScreenEnv,
+    recent: List<Track>,
+    playlists: List<com.regx.model.Playlist>,
+    saved: List<Album>,
+    count: Int,
+): List<Shortcut> = buildList {
+    add(Shortcut("liked", "Liked songs", null, solid = true, icon = Icons.Rounded.Favorite) { env.nav.push(Screen.Liked) })
+    playlists.take(2).forEach { p -> add(Shortcut("p${p.id}", p.name, p.artworkUri) { env.nav.push(Screen.PlaylistPage(p.id)) }) }
+    saved.take(2).forEach { a -> add(Shortcut("a${a.id}", a.title, a.artworkUri) { env.nav.openAlbum(a) }) }
+    recent.filter { it.albumId != null }.distinctBy { it.albumId }.forEach { t ->
+        if (none { s -> s.title == (t.album ?: t.title) }) add(Shortcut("al${t.albumId}", t.album ?: t.title, t.artworkUri) { env.nav.push(Screen.AlbumPage(t.source, t.albumId!!, t.album)) })
+    }
+    recent.distinctBy { it.artist.lowercase() }.forEach { t ->
+        val id = YouTubeParsing.videoId(t.streamUri) ?: return@forEach
+        add(Shortcut("mx$id", "${t.artist} Mix", t.artworkUri) { env.nav.push(Screen.AlbumPage(Source.YOUTUBE, YouTubeParsing.mixUrl(id), "${t.artist} Mix")) })
+    }
+}.distinctBy { it.key }.take(count)
+
+@Composable
+private fun Shortcuts(list: List<Shortcut>) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        list.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { s -> QuickTile(s.title, s.art, s.open, Modifier.weight(1f), solid = s.solid, icon = s.icon) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
-        error -> Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Couldn't load YouTube Music.", style = ReGxType.body14, color = c.textMuted)
-            TintButton("Retry") { retry++ }
+    }
+}
+
+/** A horizontal shelf of song cards; tapping one plays the shelf from there. */
+@Composable
+private fun TrackShelf(tracks: List<Track>, width: Dp, layout: CardLayout, onPlay: (Int) -> Unit) {
+    val env = LocalScreenEnv.current
+    val c = ReGx.colors
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        items(tracks.size, key = { tracks[it].id + "@" + it }) { i ->
+            val t = tracks[i]
+            val playing = env.isPlaying(t)
+            AlbumCard(
+                t.title, if (layout == CardLayout.COMPACT) "" else t.artist, t.artworkUri, { onPlay(i) }, width,
+                overlay = if (playing) ({ PlayingBadge() }) else null,
+            )
         }
-        else -> Box(Modifier.fillMaxWidth().height(188.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+    }
+}
+
+@Composable
+private fun BoxScope.PlayingBadge() {
+    val env = LocalScreenEnv.current
+    val c = ReGx.colors
+    Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(30.dp).clip(CircleShape).background(c.accent), contentAlignment = Alignment.Center) {
+        EqualizerBars(env.player.isPlaying, c.onAccent, Modifier.size(12.dp))
+    }
+}
+
+@Composable
+private fun SkeletonRow(width: Dp) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), userScrollEnabled = false) {
+        items(4) { SkeletonCard(width) }
+    }
+}
+
+/** YouTube Music-style quick picks: pages of four compact rows, scrolling sideways. */
+@Composable
+private fun QuickPicks(picks: List<Track>) {
+    val env = LocalScreenEnv.current
+    val c = ReGx.colors
+    val pageWidth = (LocalConfiguration.current.screenWidthDp * 0.86f).dp
+    if (picks.isEmpty()) { SkeletonRow(140.dp); return }
+    LazyRow(contentPadding = PaddingValues(horizontal = 8.dp)) {
+        items(picks.chunked(4), key = { it.first().id }) { page ->
+            Column(Modifier.width(pageWidth)) {
+                page.forEach { t ->
+                    val playing = env.isPlaying(t)
+                    Row(
+                        Modifier.fillMaxWidth().clip(ReGxShapes.md).tappable({ env.play(picks, picks.indexOf(t)) }).padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box {
+                            Artwork(t.artworkUri, t.title, Modifier.size(52.dp), size = 52.dp)
+                            if (playing) Box(Modifier.matchParentSize().clip(ReGxShapes.sm).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) { EqualizerBars(env.player.isPlaying, Color.White) }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(t.title, style = ReGxType.label14, color = if (playing) c.accent else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(t.artist, style = ReGxType.body14, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A "ReGx Mix" card: the seed's cover under a gradient in its own colours, opening its radio. */
+@Composable
+private fun MixCard(seed: Track, width: Dp) {
+    val env = LocalScreenEnv.current
+    val c = ReGx.colors
+    val palette = rememberArtworkPalette(seed.artworkUri)
+    val tone = palette?.deep ?: c.accentSubtle
+    val id = YouTubeParsing.videoId(seed.streamUri) ?: return
+    val open = { env.nav.push(Screen.AlbumPage(Source.YOUTUBE, YouTubeParsing.mixUrl(id), "${seed.artist} Mix")) }
+    Column(Modifier.width(width).tappable(open), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(width).clip(ReGxShapes.md)) {
+            Artwork(seed.artworkUri, seed.title, Modifier.fillMaxSize(), size = width)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to tone.copy(alpha = 0.95f))))
+            Box(Modifier.align(Alignment.TopStart).padding(8.dp).clip(ReGxShapes.sm).background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 6.dp, vertical = 2.dp)) {
+                MonoLabel("ReGx", color = Color.White)
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
+                MonoLabel("Mix", color = Color.White.copy(alpha = 0.8f))
+                Text(seed.artist, style = ReGxType.subhead, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(32.dp).clip(CircleShape).background(c.accent).tappable({ env.container.player.startRadio(seed) }), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.PlayArrow, "Play mix", tint = c.onAccent, modifier = Modifier.size(20.dp))
+            }
+        }
+        Column {
+            Text("${seed.artist} Mix", style = ReGxType.label13.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Radio from ${seed.title}", style = ReGxType.body14, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

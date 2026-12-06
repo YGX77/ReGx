@@ -27,8 +27,7 @@ Run these from `D:\away\tune`.
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-These cover the Archive JSON parsing (loosely typed fields, choosing one file per track, lengths,
-URL encoding, query sanitising), the LRC parser (timestamps, enhanced word timings, active line) and the
+These cover theme JSON (round trip, partial/unknown/out-of-range input, presets), the queue store, the LRC parser (timestamps, enhanced word timings, active line) and the
 YouTube helpers (video ids, thumbnails, audio choice).
 
 `YouTubeLiveCheck` talks to the real YouTube (search, album, stream resolving and fetching) and only runs when asked:

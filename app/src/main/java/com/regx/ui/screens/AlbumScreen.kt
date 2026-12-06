@@ -1,28 +1,32 @@
 package com.regx.ui.screens
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -32,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,28 +46,110 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.regx.model.AlbumDetail
-import com.regx.model.Source
 import com.regx.model.Track
 import com.regx.model.formatDuration
 import com.regx.ui.Load
 import com.regx.ui.LocalScreenEnv
 import com.regx.ui.Screen
+import com.regx.ui.color.rememberArtworkPalette
 import com.regx.ui.components.Artwork
 import com.regx.ui.components.EmptyState
 import com.regx.ui.components.MonoLabel
-import com.regx.ui.components.PrimaryButton
-import com.regx.ui.components.SecondaryButton
-import com.regx.ui.components.TopBar
+import com.regx.ui.components.Mosaic
+import com.regx.ui.components.PlayCircle
 import com.regx.ui.components.TrackRow
 import com.regx.ui.rememberLoad
 import com.regx.ui.theme.ReGx
 import com.regx.ui.theme.ReGxShapes
 import com.regx.ui.theme.ReGxType
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+
+/** A menu entry for the header's ⋯ button. */
+data class HeaderAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+
+/**
+ * Album/playlist page shell: a header with a gradient in the cover's colour, a big centred cover,
+ * title, details and the action row (heart, ⋯, shuffle, play); a top bar fades in as you scroll.
+ */
+@Composable
+fun CollectionPage(
+    title: String,
+    subtitle: String,
+    meta: String,
+    cover: @Composable (Modifier) -> Unit,
+    artForColor: String?,
+    tracks: List<Track>,
+    saved: Boolean?,
+    onToggleSave: () -> Unit,
+    menu: List<HeaderAction>,
+    listState: LazyListState = rememberLazyListState(),
+    body: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+) {
+    val env = LocalScreenEnv.current
+    val c = ReGx.colors
+    val palette = rememberArtworkPalette(artForColor)
+    val tone = if (ReGx.config.appearance.dynamicColors) palette?.dominant ?: c.accent else c.accent
+    val playingHere = tracks.any { env.isPlaying(it) }
+    val barAlpha by remember { derivedStateOf { if (listState.firstVisibleItemIndex > 0) 1f else (listState.firstVisibleItemScrollOffset / 600f).coerceIn(0f, 1f) } }
+    var menuOpen by remember { mutableStateOf(false) }
+    val topPad = env.contentPadding.calculateTopPadding()
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = env.contentPadding.calculateBottomPadding())) {
+            item {
+                Column(
+                    Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to tone.copy(alpha = 0.75f), 0.65f to tone.copy(alpha = 0.18f), 1f to Color.Transparent))
+                        .padding(top = topPad + 56.dp, start = 16.dp, end = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    cover(Modifier.size(232.dp).shadow(24.dp, ReGxShapes.md))
+                    Spacer(Modifier.height(20.dp))
+                    Text(title, style = ReGxType.display, color = c.text, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(6.dp))
+                    Text(subtitle, style = ReGxType.label14, color = c.text, modifier = Modifier.fillMaxWidth(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    MonoLabel(meta, Modifier.fillMaxWidth().padding(top = 2.dp))
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (saved != null) IconButton(onClick = onToggleSave) {
+                            Icon(if (saved) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (saved) "Remove from library" else "Save to library", tint = if (saved) c.accent else c.textMuted, modifier = Modifier.size(28.dp))
+                        }
+                        if (menu.isNotEmpty()) Box {
+                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreHoriz, "More", tint = c.textMuted, modifier = Modifier.size(28.dp)) }
+                            DropdownMenu(menuOpen, { menuOpen = false }, shape = ReGxShapes.md, containerColor = c.surfaceStrong) {
+                                menu.forEach { a ->
+                                    DropdownMenuItem({ Text(a.label, style = ReGxType.label14, color = c.text) }, { menuOpen = false; a.onClick() }, leadingIcon = { Icon(a.icon, null, tint = c.textMuted) })
+                                }
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (tracks.isNotEmpty()) {
+                            IconButton(onClick = { env.play(tracks, 0, shuffle = true) }) { Icon(Icons.Rounded.Shuffle, "Shuffle", tint = c.textMuted, modifier = Modifier.size(26.dp)) }
+                            Spacer(Modifier.size(4.dp))
+                            PlayCircle(playingHere && env.player.isPlaying, { if (playingHere) env.container.player.toggle() else env.play(tracks, 0) })
+                        }
+                    }
+                }
+            }
+            body()
+        }
+        // Top bar: back always; title and colour fade in on scroll.
+        Box(Modifier.fillMaxWidth().background(c.bg.copy(alpha = barAlpha)).padding(top = topPad)) {
+            Box(Modifier.matchParentSize().background(tone.copy(alpha = 0.35f * barAlpha)))
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { env.nav.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = c.text) }
+                Text(title, style = ReGxType.label14, color = c.text, modifier = Modifier.weight(1f).graphicsLayer { alpha = barAlpha }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
 
 @Composable
 fun AlbumScreen(page: Screen.AlbumPage) {
@@ -71,50 +158,43 @@ fun AlbumScreen(page: Screen.AlbumPage) {
     val scope = rememberCoroutineScope()
     var retry by remember { mutableIntStateOf(0) }
     val savedIds by env.container.library.savedAlbumIds.collectAsState(emptySet())
-    val state by rememberLoad(page.id, retry) {
-        env.container.youtube.playlist(page.id)
-    }
+    val state by rememberLoad(page.id, retry) { env.container.youtube.playlist(page.id) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = env.contentPadding) {
-        item { TopBar("YouTube Music", onBack = { env.nav.back() }) }
-        when (val s = state) {
-            Load.Loading -> item { Box(Modifier.fillMaxWidth().padding(64.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(28.dp)) } }
-            is Load.Err -> item { EmptyState("Couldn't open this item", s.message, "Retry" to { retry++ }) }
-            is Load.Ok -> {
-                val d: AlbumDetail = s.value
-                val saved = d.album.id in savedIds
-                item {
-                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Artwork(d.album.artworkUri, d.album.title, Modifier.fillMaxWidth().aspectRatio(1f), shape = ReGxShapes.lg)
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(d.album.title, style = ReGxType.title, color = c.text)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(d.album.artist, style = ReGxType.label14, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                                MonoLabel(listOfNotNull(d.album.year, "${d.tracks.size} tracks", formatDuration(d.tracks.sumOf { it.durationMs })).joinToString(" · "))
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PrimaryButton("Play", Icons.Rounded.PlayArrow, { env.play(d.tracks, 0) })
-                            SecondaryButton("Shuffle", Icons.Rounded.Shuffle, { env.play(d.tracks, 0, shuffle = true) })
-                            Spacer(Modifier.weight(1f))
-                            IconButton(onClick = { scope.launch { env.container.library.setAlbumSaved(d.album, !saved); env.toast(if (saved) "Removed from Library" else "Saved to Library") } }) {
-                                Icon(if (saved) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Save", tint = c.accent)
-                            }
-                            IconButton(onClick = { env.actions.onAddToPlaylist(d.tracks.firstOrNull() ?: return@IconButton) }) {
-                                Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist", tint = c.textMuted)
-                            }
-                        }
-                        d.description?.takeIf { it.isNotBlank() }?.let { desc ->
-                            var open by remember { mutableStateOf(false) }
-                            Text(desc, style = ReGxType.body14, color = c.textMuted, maxLines = if (open) 30 else 2, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.animateContentSize().clickable { open = !open })
-                        }
-                        Spacer(Modifier.height(4.dp))
+    when (val s = state) {
+        Load.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(30.dp)) }
+        is Load.Err -> Column(Modifier.fillMaxSize().padding(env.contentPadding)) {
+            IconButton(onClick = { env.nav.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = c.text) }
+            EmptyState("Couldn't open this", s.message, "Retry" to { retry++ })
+        }
+        is Load.Ok -> {
+            val d: AlbumDetail = s.value
+            val saved = d.album.id in savedIds
+            val title = page.title?.takeIf { it.endsWith(" Mix") } ?: d.album.title
+            val isAlbum = d.tracks.isNotEmpty() && d.album.title.isNotBlank() && !d.album.id.contains("list=RD")
+            CollectionPage(
+                title = title,
+                subtitle = d.album.artist,
+                meta = listOfNotNull(if (d.album.id.contains("list=RD")) "Mix" else "Playlist", "${d.tracks.size} songs", formatDuration(d.tracks.sumOf { it.durationMs })).joinToString(" · "),
+                cover = { m -> Artwork(d.album.artworkUri ?: d.tracks.firstOrNull()?.artworkUri, title, m, ReGxShapes.md, 232.dp) },
+                artForColor = d.album.artworkUri ?: d.tracks.firstOrNull()?.artworkUri,
+                tracks = d.tracks,
+                saved = saved,
+                onToggleSave = { scope.launch { env.container.library.setAlbumSaved(d.album.copy(title = title), !saved); env.toast(if (saved) "Removed from Library" else "Saved to Library") } },
+                menu = listOfNotNull(
+                    d.tracks.firstOrNull()?.let { first -> HeaderAction("Start radio", Icons.Rounded.Radio) { env.container.player.startRadio(first) } },
+                    HeaderAction("Add all to queue", Icons.AutoMirrored.Rounded.PlaylistAdd) { d.tracks.forEach { env.container.player.addToQueue(it) } },
+                ),
+            ) {
+                d.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                    item {
+                        var open by remember { mutableStateOf(false) }
+                        Text(desc, style = ReGxType.body14, color = c.textMuted, maxLines = if (open) 30 else 2, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).animateContentSize().clickable { open = !open })
                     }
                 }
-                if (d.tracks.isEmpty()) item { EmptyState("No playable audio", "This item has no audio files ReGx can stream.") }
-                itemsIndexed(d.tracks, key = { _, t -> t.id }) { i, t ->
-                    TrackRow(t, env.isPlaying(t), { env.play(d.tracks, i) }, env.actions.copy(onGoToAlbum = null), index = t.trackNumber ?: (i + 1), showArt = false)
+                if (d.tracks.isEmpty()) item { EmptyState("Nothing playable here", "This list has no songs ReGx can play.") }
+                itemsIndexed(d.tracks, key = { i, t -> "$i/${t.id}" }) { i, t ->
+                    TrackRow(t, env.isPlaying(t), { env.play(d.tracks, i) }, env.actions.copy(onGoToAlbum = null), index = if (isAlbum) i + 1 else null, showArt = !isAlbum, isPlayingNow = env.player.isPlaying)
                 }
             }
         }
@@ -127,7 +207,7 @@ sealed interface TrackListKind {
     data class Playlist(val id: Long) : TrackListKind
 }
 
-/** Liked songs, history and user playlists. */
+/** Liked songs, history and your own playlists, in the same page shell. */
 @Composable
 fun TrackListScreen(kind: TrackListKind) {
     val env = LocalScreenEnv.current
@@ -142,48 +222,43 @@ fun TrackListScreen(kind: TrackListKind) {
         }
     }.collectAsState(null)
     val title by produceState(
-        when (kind) { TrackListKind.Liked -> "Liked songs"; TrackListKind.History -> "History"; is TrackListKind.Playlist -> "" }, kind,
+        when (kind) { TrackListKind.Liked -> "Liked Songs"; TrackListKind.History -> "History"; is TrackListKind.Playlist -> "" }, kind,
     ) { if (kind is TrackListKind.Playlist) value = lib.playlistName(kind.id) ?: "Playlist" }
-    var menu by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
-
-    val actions = if (kind is TrackListKind.Playlist) env.actions.copy(onRemove = { t -> scope.launch { lib.removeFromPlaylist(kind.id, t.id) } }) else env.actions
     val list: List<Track> = tracks.orEmpty()
+    val actions = if (kind is TrackListKind.Playlist) env.actions.copy(onRemove = { t -> scope.launch { lib.removeFromPlaylist(kind.id, t.id) } }) else env.actions
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = env.contentPadding) {
-        item {
-            TopBar(title, onBack = { env.nav.back() }) {
-                if (kind is TrackListKind.Playlist) Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More", tint = c.text) }
-                    DropdownMenu(menu, { menu = false }, shape = ReGxShapes.md, containerColor = c.surface) {
-                        DropdownMenuItem({ Text("Rename", style = ReGxType.label14, color = c.text) }, { menu = false; rename = true }, leadingIcon = { Icon(Icons.Rounded.Edit, null, tint = c.textMuted) })
-                        DropdownMenuItem({ Text("Delete playlist", style = ReGxType.label14, color = c.text) }, {
-                            menu = false; scope.launch { lib.deletePlaylist(kind.id); env.nav.back(); env.toast("Playlist deleted") }
-                        }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = c.textMuted) })
-                    }
-                }
+    CollectionPage(
+        title = title,
+        subtitle = when (kind) { TrackListKind.Liked -> "Your favourites"; TrackListKind.History -> "Recently played"; is TrackListKind.Playlist -> "Your playlist" },
+        meta = "${list.size} songs · ${formatDuration(list.sumOf { it.durationMs })}",
+        cover = { m ->
+            when (kind) {
+                TrackListKind.Liked -> Artwork(null, title, m, ReGxShapes.md, 232.dp, solid = true, icon = Icons.Rounded.Favorite)
+                TrackListKind.History -> Artwork(null, title, m, ReGxShapes.md, 232.dp, solid = true, icon = Icons.Rounded.History)
+                is TrackListKind.Playlist -> Mosaic(list.map { it.artworkUri }, title, m, ReGxShapes.md, 232.dp)
             }
-        }
-        item {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(title, style = ReGxType.title, color = c.text)
-                MonoLabel("${list.size} songs · ${formatDuration(list.sumOf { it.durationMs })}")
-                if (list.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton("Play", Icons.Rounded.PlayArrow, { env.play(list, 0) })
-                    SecondaryButton("Shuffle", Icons.Rounded.Shuffle, { env.play(list, 0, shuffle = true) })
-                }
-            }
-        }
+        },
+        artForColor = if (kind is TrackListKind.Playlist) list.firstOrNull()?.artworkUri else null,
+        tracks = list,
+        saved = null,
+        onToggleSave = {},
+        menu = if (kind is TrackListKind.Playlist) listOf(
+            HeaderAction("Rename", Icons.Rounded.Edit) { rename = true },
+            HeaderAction("Delete playlist", Icons.Rounded.Delete) { scope.launch { lib.deletePlaylist(kind.id); env.nav.back(); env.toast("Playlist deleted") } },
+        ) else emptyList(),
+    ) {
         if (tracks != null && list.isEmpty()) item {
             EmptyState(
                 when (kind) { TrackListKind.Liked -> "No liked songs yet"; TrackListKind.History -> "Nothing played yet"; is TrackListKind.Playlist -> "This playlist is empty" },
                 when (kind) { TrackListKind.Liked -> "Tap the heart in the player, or long-press a song."; TrackListKind.History -> null; is TrackListKind.Playlist -> "Long-press any song and choose “Add to playlist”." },
             )
         }
-        itemsIndexed(list, key = { i, t -> "$i/${t.id}" }) { i, t -> TrackRow(t, env.isPlaying(t), { env.play(list, i) }, actions) }
+        itemsIndexed(list, key = { i, t -> "$i/${t.id}" }) { i, t -> TrackRow(t, env.isPlaying(t), { env.play(list, i) }, actions, isPlayingNow = env.player.isPlaying) }
     }
 
     if (rename && kind is TrackListKind.Playlist) NewPlaylistDialog(onDismiss = { rename = false }, initial = title, confirm = "Rename") { name ->
         rename = false; scope.launch { lib.renamePlaylist(kind.id, name) }
     }
 }
+
