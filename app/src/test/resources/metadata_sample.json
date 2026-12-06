@@ -1,0 +1,22 @@
+{
+  "metadata": {
+    "identifier": "gd1977-05-08.sample",
+    "title": "Grateful Dead Live at Barton Hall - Cornell University on 1977-05-08",
+    "creator": "Grateful Dead",
+    "date": "1977-05-08",
+    "year": "1977",
+    "collection": ["GratefulDead", "etree"],
+    "description": "<b>Set 1</b><br>Soundboard &amp; more"
+  },
+  "files": [
+    {"name": "__ia_thumb.jpg", "source": "original", "format": "Item Tile"},
+    {"name": "gd77d1t02.flac", "source": "original", "format": "Flac", "track": "02", "length": "323.81", "title": "Minglewood Blues"},
+    {"name": "gd77d1t02.mp3", "source": "derivative", "format": "VBR MP3", "original": "gd77d1t02.flac", "track": "02", "length": "05:23", "title": "Minglewood Blues"},
+    {"name": "gd77d1t02.ogg", "source": "derivative", "format": "Ogg Vorbis", "original": "gd77d1t02.flac", "length": "323.81"},
+    {"name": "gd77d1t01.flac", "source": "original", "format": "Flac", "track": "01", "length": "39.8", "title": "Tuning"},
+    {"name": "gd77d1t01.mp3", "source": "derivative", "format": "VBR MP3", "original": "gd77d1t01.flac", "track": "01", "length": "00:39", "title": "Tuning"},
+    {"name": "gd77d1t01.png", "source": "derivative", "format": "PNG", "original": "gd77d1t01.flac"},
+    {"name": "disc 2/gd77 d2t01.mp3", "source": "original", "format": "VBR MP3", "track": "3/12", "length": "1:02:03", "title": "Scarlet Begonias>"},
+    {"name": "gd77_files.xml", "source": "original", "format": "Metadata"}
+  ]
+}

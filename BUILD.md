@@ -1,0 +1,42 @@
+# Building ReGx
+
+Same toolchain as Pocket Browser (see `../BUILD.md`): JDK 21, Android SDK platform android-37.1,
+build-tools 36.0.0, Gradle 9.7.0 (wrapper included), AGP 9.5.3, Kotlin 2.4.21.
+`local.properties` must point at the SDK.
+
+Run these from `D:\away\tune`.
+
+## Build
+
+```powershell
+.\gradlew.bat :app:assembleDebug
+```
+
+```powershell
+.\gradlew.bat :app:assembleRelease
+```
+
+- `app/build/outputs/apk/debug/app-debug.apk`: installs as `com.regx.app.debug`, next to the release build.
+- `app/build/outputs/apk/release/app-release.apk`: R8-minified, about 6 MB. Without a `keystore.properties`
+  file it is signed with the debug key, which is fine for testing but not for distribution.
+  Release signing works the same way as in Pocket Browser's BUILD.md.
+
+## Tests
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest
+```
+
+These cover the Archive JSON parsing (loosely typed fields, choosing one file per track, lengths,
+URL encoding, query sanitising) and the LRC parser (timestamps, enhanced word timings, active line).
+
+## Install on a phone
+
+Turn on USB debugging (Settings › About phone › tap *Build number* 7 times, then Developer options),
+connect the phone, then run:
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r app\build\outputs\apk\release\app-release.apk
+```
+
+On first use, the Library › Local tab asks for permission to read the music files on the phone.
