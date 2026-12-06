@@ -356,7 +356,7 @@ private fun SongRow(track: Track, liked: Boolean, sharedArt: Modifier, modifier:
             .graphicsLayer { translationX = dx * 0.4f },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Artwork(track.artworkUri, track.title, sharedArt.size(54.dp), ReGxShapes.md, 54.dp)
+        Artwork(track.artworkUri, track.title, sharedArt.size(54.dp), artShape(ReGx.config.nowPlaying.artShape), 54.dp)
         Column(Modifier.weight(1f)) {
             Text(track.title, style = ReGxType.subhead, color = White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, style = ReGxType.label14, color = White.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)

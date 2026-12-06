@@ -117,7 +117,9 @@ import com.regx.ui.MiniPlayer
 import com.regx.ui.NavBar
 import com.regx.ui.ScreenGradient
 import com.regx.ui.Tab
+import com.regx.ui.components.Artwork
 import com.regx.ui.components.MonoLabel
+import com.regx.ui.components.artShape
 import com.regx.ui.components.QuickTile
 import com.regx.ui.components.TintButton
 import com.regx.ui.components.tappable
@@ -306,6 +308,7 @@ private fun NowPlayingPreview() {
         if (np.background == NpBackground.ART_GRADIENT || np.background == NpBackground.ANIMATED) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(palette?.vibrant?.copy(alpha = 0.6f) ?: c.accent.copy(alpha = 0.5f), Color.Transparent))))
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = cfg.glass.dimming * 0.8f)))
         Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Artwork(art, env.player.current?.title ?: "ReGx", Modifier.size(56.dp), artShape(np.artShape), 56.dp)
             val align = if (np.lyrics.align == LyricsAlign.CENTER) TextAlign.Center else TextAlign.Start
             Text("for the ones still on the road", style = ReGxType.lyric((np.lyrics.size * 0.7f).toInt()), color = Color.White.copy(alpha = np.lyrics.inactiveOpacity), textAlign = align, modifier = Modifier.fillMaxWidth())
             Text("Every window is a signal fire", style = ReGxType.lyric((np.lyrics.size * 0.7f).toInt()).copy(shadow = if (np.lyrics.glow) Shadow(activeColor.copy(alpha = 0.4f), blurRadius = 24f) else null), color = activeColor, textAlign = align, modifier = Modifier.fillMaxWidth())

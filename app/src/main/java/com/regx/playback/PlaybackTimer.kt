@@ -46,11 +46,11 @@ object PlaybackTimer {
     fun request(cause: String) = synchronized(lock) { pendingCause = cause; pendingAt = now() }
 
     /** A track became current. */
-    fun started(key: String, title: String) = synchronized(lock) {
+    fun started(key: String, title: String): Unit = synchronized(lock) {
         val last = _records.value.lastOrNull()
         if (last != null && last.key == key && last.playingAt == null) {
             update(key) { it.copy(title = title) }
-            return
+            return@synchronized
         }
         val fresh = pendingCause != null && now() - pendingAt < 15_000
         val r = Record(key, title, if (fresh) pendingCause!! else "auto", if (fresh) pendingAt else now())

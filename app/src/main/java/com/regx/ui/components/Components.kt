@@ -71,6 +71,19 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sign
+import kotlin.math.sin
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -128,12 +141,38 @@ fun Modifier.tappable(onClick: () -> Unit, onLongClick: (() -> Unit)? = null): M
     )
 }
 
+/**
+ * Cover shape. Corners are a share of the cover's size, so a choice looks the same on a 54 dp
+ * thumbnail and a full-width cover; ROUNDED follows the Appearance corner roundness.
+ */
 @Composable
-fun artShape(shape: ArtShape): Shape = when (shape) {
-    ArtShape.SQUARE -> RoundedCornerShape(0.dp)
-    ArtShape.ROUNDED -> ReGxShapes.md
-    ArtShape.SQUIRCLE -> ReGxShapes.xl
-    ArtShape.CIRCLE -> CircleShape
+fun artShape(shape: ArtShape): Shape {
+    val scale = ReGx.config.appearance.cornerScale
+    return when (shape) {
+        ArtShape.SQUARE -> RectangleShape
+        ArtShape.ROUNDED -> remember(scale) { RoundedCornerShape(percent = (7 * scale).roundToInt().coerceIn(0, 50)) }
+        ArtShape.SQUIRCLE -> SquircleShape
+        ArtShape.CIRCLE -> CircleShape
+    }
+}
+
+/** Superellipse (|x|^n + |y|^n = 1, n = 4): the iOS-icon "squircle", clearly different from a rounded square. */
+object SquircleShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val path = Path()
+        val a = size.width / 2f
+        val b = size.height / 2f
+        val steps = 96
+        for (i in 0..steps) {
+            val t = i * (2 * PI / steps)
+            val ct = cos(t); val st = sin(t)
+            val x = a + a * sign(ct) * abs(ct).pow(0.5)
+            val y = b + b * sign(st) * abs(st).pow(0.5)
+            if (i == 0) path.moveTo(x.toFloat(), y.toFloat()) else path.lineTo(x.toFloat(), y.toFloat())
+        }
+        path.close()
+        return Outline.Generic(path)
+    }
 }
 
 /**

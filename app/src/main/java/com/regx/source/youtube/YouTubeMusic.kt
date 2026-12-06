@@ -77,7 +77,7 @@ class YouTubeMusic(client: OkHttpClient, locale: Locale = Locale.getDefault()) {
     suspend fun trending(): List<Track> = io {
         val kiosks = service.kioskList
         val id = kiosks.availableKiosks.firstOrNull { it.contains("music", ignoreCase = true) } ?: return@io emptyList()
-        KioskInfo.getInfo(kiosks.getExtractorById(id, null)).relatedItems.mapNotNull { (it as? StreamInfoItem)?.toTrack() }
+        KioskInfo.getInfo(kiosks.getExtractorById(id, null)).relatedItems.mapNotNull { it?.toTrack() }
     }
 
     /** An album or playlist by URL, all pages (capped). */
