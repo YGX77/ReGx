@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0-alpha (alpha 7)
 - **Setup pages:** on first launch (and from Settings › Setup), a welcome and seven pages of visual choices:
   theme preset, accent colour, player layout and cover shape, mini player and tab labels, Home layout and greeting,
   audio quality, crossfade and autoplay, animations, glass and performance mode. Each option is a small drawing in

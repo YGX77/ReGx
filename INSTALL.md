@@ -4,7 +4,7 @@ ReGx is an Android app (Android 10 or newer). It isn't on the Play Store; instal
 
 ## On your phone
 
-1. Open the release page on GitHub (Releases › the newest one) and download `ReGx-0.6.0-alpha.apk`.
+1. Open the release page on GitHub (Releases › the newest one) and download `ReGx-0.7.0-alpha.apk`.
 2. Open the downloaded file. If Android asks, allow your browser or file manager to **install unknown apps**
    (Settings › Apps › Special app access › Install unknown apps).
 3. Tap **Install**. If you have an earlier ReGx alpha, this updates it and keeps your library, downloads and themes.
@@ -29,7 +29,7 @@ ReGx is an Android app (Android 10 or newer). It isn't on the Play Store; instal
 With USB debugging on and the phone connected:
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r ReGx-0.6.0-alpha.apk
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r ReGx-0.7.0-alpha.apk
 ```
 
 ## Checking the file
@@ -37,5 +37,5 @@ With USB debugging on and the phone connected:
 The release notes list the APK's SHA-256. On Windows:
 
 ```powershell
-Get-FileHash .\ReGx-0.6.0-alpha.apk -Algorithm SHA256
+Get-FileHash .\ReGx-0.7.0-alpha.apk -Algorithm SHA256
 ```
