@@ -44,6 +44,17 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         if (intent?.action == ACTION_OPEN_PLAYER) nav.playerOpen = true
+        // A Spotify playlist/album shared from the Spotify app (or opened as a link) → import it.
+        val text = when (intent?.action) {
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            Intent.ACTION_VIEW -> intent.dataString
+            else -> null
+        }
+        if (text != null && com.regx.source.spotify.SpotifyLinks.parse(text) != null) {
+            nav.playerOpen = false
+            nav.select(com.regx.ui.Tab.LIBRARY)
+            nav.push(com.regx.ui.Screen.SpotifyImport(text))
+        }
     }
 
     companion object {

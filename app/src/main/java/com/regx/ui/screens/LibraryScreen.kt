@@ -22,6 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.DownloadForOffline
@@ -121,7 +123,16 @@ fun LibraryScreen() {
                 ) { Icon(Icons.Rounded.GraphicEq, "Customization Studio", tint = c.onAccent, modifier = Modifier.size(20.dp)) }
                 Spacer(Modifier.width(12.dp))
                 Text("Your Library", style = ReGxType.title, color = c.text, modifier = Modifier.weight(1f))
-                IconButton(onClick = { newPlaylist = true }) { Icon(Icons.Rounded.Add, "New playlist", tint = c.text) }
+                Box {
+                    var addMenu by remember { mutableStateOf(false) }
+                    IconButton(onClick = { addMenu = true }) { Icon(Icons.Rounded.Add, "Add", tint = c.text) }
+                    androidx.compose.material3.DropdownMenu(addMenu, { addMenu = false }, shape = com.regx.ui.theme.ReGxShapes.md, containerColor = c.surfaceStrong) {
+                        androidx.compose.material3.DropdownMenuItem({ Text("New playlist", style = ReGxType.label14, color = c.text) }, { addMenu = false; newPlaylist = true },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null, tint = c.textMuted) })
+                        androidx.compose.material3.DropdownMenuItem({ Text("Import from Spotify", style = ReGxType.label14, color = c.text) }, { addMenu = false; env.nav.push(Screen.SpotifyImport()) },
+                            leadingIcon = { Icon(Icons.Rounded.Link, null, tint = c.textMuted) })
+                    }
+                }
             }
         }
         item {
@@ -174,7 +185,7 @@ fun LibraryScreen() {
                     }
                 } else items(items, key = { it.key }) { i -> ListRow(i.title, i.subtitle, i.art, i.open, artSize = 64.dp) }
                 if (items.isEmpty() && tab != -1) item {
-                    if (tab == 0) EmptyState("No playlists yet", "Long-press any song and choose “Add to playlist”, or make one now.", "New playlist" to { newPlaylist = true })
+                    if (tab == 0) EmptyState("No playlists yet", "Long-press any song and choose “Add to playlist”, make one now, or import one from Spotify with +.", "New playlist" to { newPlaylist = true })
                     else EmptyState("No saved albums", "Tap the heart on an album or playlist page to keep it here.")
                 }
                 if (account.status == com.regx.account.YouTubeAccount.Status.SIGNED_OUT) item {

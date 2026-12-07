@@ -174,6 +174,7 @@ private fun RootContent(container: AppContainer, nav: Navigator, cache: UiCache,
                                 Screen.Studio -> StudioScreen()
                                 is Screen.Genre -> GenreScreen(s.genre)
                                 is Screen.Artist -> com.regx.ui.screens.ArtistScreen(s)
+                                is Screen.SpotifyImport -> com.regx.ui.screens.SpotifyImportScreen(s)
                                 Screen.SignIn -> com.regx.ui.screens.SignInScreen()
                             }
                         }

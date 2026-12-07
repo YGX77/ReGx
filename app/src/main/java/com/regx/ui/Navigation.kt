@@ -24,6 +24,8 @@ sealed interface Screen {
     data object Studio : Screen
     data object SignIn : Screen
     data class Genre(val genre: com.regx.ui.screens.Genre) : Screen
+    /** Import a Spotify playlist or album (optionally with a link shared into ReGx). */
+    data class SpotifyImport(val link: String? = null) : Screen
     /** A YouTube Music artist, by name (looked up) or id. */
     data class Artist(val name: String, val browseId: String? = null) : Screen
 }

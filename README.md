@@ -19,6 +19,7 @@ Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQT
   - Download a song from its ⋮ menu, or a whole album or playlist with the arrow on its page.
   - Saved inside ReGx at the best quality, kept until you remove them, and played with no connection. Library › Downloaded lists them; Settings › Downloads shows the space used and has a Wi-Fi only switch.
   - "Save to phone as file" copies a downloaded song to Music/ReGx for other apps.
+- **Import from Spotify:** paste a public Spotify playlist or album link (Library › + › Import from Spotify), or share it from the Spotify app to ReGx. Each song is matched on YouTube Music (title, artists and length) and saved as a ReGx playlist, optionally also to your YouTube Music account. No Spotify account or key is needed; Spotify shares up to 100 songs of a playlist this way.
 - **Artist pages:** top songs, albums, singles, videos, playlists and "Fans might also like", with Play, Shuffle and artist radio. Tap an artist's name in the player, or use "Go to artist" in any song menu.
 - **Crossfade** (Settings › Sound, 0–12 s): songs overlap and fade into each other.
 - **Sound:** the phone's equalizer presets, bass boost and loudness boost (Settings › Sound).
@@ -59,6 +60,7 @@ Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQT
 | `lyrics` | `LrcLibApi` and `LrcParser` (LRC and enhanced LRC, active line, word timing) |
 | `customization` | `ThemeConfig` (every Studio setting, versioned JSON), presets, `CustomizationRepository` |
 | `data` | Room database (`ReGxDatabase`), `LibraryRepository`, DataStore `SettingsRepository` |
+| `source/spotify` | `SpotifyReader` (public playlist/album from its embed page), `SpotifyLinks`, `TrackMatcher` (finds the same recording on YouTube Music) |
 | `source/local` | `LocalSource` (music files on the phone, from MediaStore) |
 | `playback` | `PlaybackService` (ExoPlayer + MediaLibrarySession for Android Auto; downloads → audio cache → YouTube), `Crossfader`, `AudioEffects`, `PlayerWidget`, `LibraryBrowser`, `YouTubeDataSource` (resolves and fetches YouTube streams the way NewPipe's player does), `Downloads` (Media3 DownloadManager and its service) and `PlayerConnection` (the MediaController exposed as a `StateFlow`) |
 | `ui` | Compose screens, components, theme tokens matching the Figma variables, and a small per-tab navigator |
