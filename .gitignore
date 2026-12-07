@@ -7,3 +7,6 @@ local.properties
 captures/
 release-keystore.jks
 keystore.properties
+
+# Release artifacts
+/release/
