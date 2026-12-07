@@ -118,11 +118,6 @@ fun LibraryScreen() {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = env.contentPadding) {
         item {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(36.dp).clip(CircleShape).background(Brush.linearGradient(listOf(c.accent, lerp(c.accent, Color(0xFFB06DE3), 0.7f)))).tappable({ env.nav.push(Screen.Studio) }),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.GraphicEq, "Customization Studio", tint = c.onAccent, modifier = Modifier.size(20.dp)) }
-                Spacer(Modifier.width(12.dp))
                 Text("Your Library", style = ReGxType.title, color = c.text, modifier = Modifier.weight(1f))
                 Box {
                     var addMenu by remember { mutableStateOf(false) }
@@ -166,11 +161,11 @@ fun LibraryScreen() {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             com.regx.ui.components.QuickTile("Liked Songs", null, { env.nav.push(Screen.Liked) }, Modifier.weight(1f), solid = true, icon = Icons.Rounded.Favorite)
-                            com.regx.ui.components.QuickTile(if (downloading > 0) "Downloads · $downloading" else "Downloads", null, { cache.libraryTab = 2 }, Modifier.weight(1f), solid = true, icon = Icons.Rounded.DownloadForOffline)
+                            com.regx.ui.components.QuickTile(if (downloading > 0) "Downloads · $downloading" else "Downloads", null, { cache.libraryTab = 2 }, Modifier.weight(1f), icon = Icons.Rounded.DownloadForOffline)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            com.regx.ui.components.QuickTile(if (localCount != null && localCount > 0) "On this phone · $localCount" else "On this phone", null, { cache.libraryTab = 3 }, Modifier.weight(1f), solid = true, icon = Icons.Rounded.PhoneAndroid)
-                            com.regx.ui.components.QuickTile("History", null, { env.nav.push(Screen.History) }, Modifier.weight(1f), solid = true, icon = Icons.Rounded.History)
+                            com.regx.ui.components.QuickTile(if (localCount != null && localCount > 0) "On this phone · $localCount" else "On this phone", null, { cache.libraryTab = 3 }, Modifier.weight(1f), icon = Icons.Rounded.PhoneAndroid)
+                            com.regx.ui.components.QuickTile("History", null, { env.nav.push(Screen.History) }, Modifier.weight(1f), icon = Icons.Rounded.History)
                         }
                     }
                 }
@@ -192,7 +187,7 @@ fun LibraryScreen() {
                         Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth().clip(com.regx.ui.theme.ReGxShapes.lg).background(c.surface).padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Have a YouTube Music library? Sign in to see your playlists and albums here.", style = ReGxType.body14, color = c.textMuted, modifier = Modifier.weight(1f))
+                        Text("Sign in to see your YouTube Music playlists.", style = ReGxType.body14, color = c.textMuted, modifier = Modifier.weight(1f))
                         Spacer(Modifier.width(12.dp))
                         com.regx.ui.components.TintButton("Sign in") { env.nav.push(Screen.SignIn) }
                     }

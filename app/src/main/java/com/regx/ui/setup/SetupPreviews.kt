@@ -153,7 +153,7 @@ internal fun PlayerLayoutMock(layout: NpLayout, modifier: Modifier = Modifier) {
                 Line(44.dp, 5.dp, white); Line(30.dp, 4.dp, white.copy(alpha = 0.5f))
             }
             NpLayout.IMMERSIVE -> Box(Modifier.fillMaxWidth().fillMaxHeight(0.68f)) {
-                Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(c.accent, lerp(c.accent, Color(0xFFB06DE3), 0.6f)))))
+                Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(c.accent, c.accent))))
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to dark)))
                 Column(Modifier.align(Alignment.BottomStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { Line(40.dp, 6.dp, white); Line(26.dp, 4.dp, white.copy(alpha = 0.6f)) }
             }

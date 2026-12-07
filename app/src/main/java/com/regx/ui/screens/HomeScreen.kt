@@ -222,14 +222,6 @@ private fun HomeHeader() {
     val c = ReGx.colors
     val cfg = ReGx.config.home
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        // The ReGx mark doubles as the way into the Customization Studio.
-        Box(
-            Modifier.size(36.dp).clip(CircleShape)
-                .background(Brush.linearGradient(listOf(c.accent, lerp(c.accent, Color(0xFFB06DE3), 0.7f))))
-                .tappable({ env.nav.push(Screen.Studio) }),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.GraphicEq, "Customization Studio", tint = c.onAccent, modifier = Modifier.size(20.dp)) }
-        Spacer(Modifier.width(12.dp))
         Text(if (cfg.greeting) greeting() else "Home", style = ReGxType.title, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         IconButton(onClick = { env.nav.push(Screen.History) }) { Icon(Icons.Rounded.History, "History", tint = c.text) }
         IconButton(onClick = { env.nav.push(Screen.Settings) }) { Icon(Icons.Outlined.Settings, "Settings", tint = c.text) }
@@ -268,7 +260,7 @@ private fun Welcome() {
     val c = ReGx.colors
     Column(
         Modifier.padding(16.dp).fillMaxWidth().clip(ReGxShapes.lg)
-            .background(Brush.linearGradient(listOf(c.accentSubtle, c.surface)))
+            .background(c.surface)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

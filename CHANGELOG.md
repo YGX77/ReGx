@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- **Less generic look:** no more blue-to-purple gradients. Placeholder tiles and the Studio banner are flat colour,
+  and only Liked Songs uses the solid accent; Downloads, On this phone and History use a soft tint.
+- The ReGx logo bubble no longer sits next to the Home and Library titles (the Studio is first in Settings).
+- Section actions ("History", "Play all") are plain text links instead of tinted pills.
+- Browse-all genre tiles are one flat colour with a small icon, instead of gradients with large cropped icons.
+- Shorter sign-in note in Library.
+
 ## 0.8.0-alpha (alpha 8)
 - **iOS Glass and iOS Glass Light themes:** iPhone-style, built to Apple's Liquid Glass rules. Frosted glass is
   only on the tab bar and the floating capsule mini player (content stays solid), with a regular blur, no tint,

@@ -200,10 +200,8 @@ fun Artwork(
     val sized = remember(uri, px) { YouTubeParsing.sized(uri, (px * 1.25f).toInt().coerceIn(120, 1200)) }
     val fallback: @Composable () -> Unit = {
         Box(
-            Modifier.fillMaxSize().background(
-                if (solid) Brush.linearGradient(listOf(c.accent, lerp(c.accent, Color(0xFFB06DE3), 0.6f)))
-                else Brush.linearGradient(listOf(c.accentSubtle, lerp(c.accentSubtle, c.surfaceStrong, 0.5f)))
-            ),
+            // Flat colour: the accent for the one "solid" tile (Liked Songs), a soft tint otherwise.
+            Modifier.fillMaxSize().background(if (solid) c.accent else c.accentSubtle),
             contentAlignment = Alignment.Center,
         ) {
             if (icon != null) Icon(icon, null, tint = if (solid) c.onAccent else c.accent, modifier = Modifier.fillMaxSize(0.42f))
@@ -390,7 +388,10 @@ fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = 
             if (subtitle != null) MonoLabel(subtitle)
             Text(title, style = ReGxType.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (action != null) TintButton(action, onClick = onAction)
+        if (action != null) Text(
+            action, style = ReGxType.label14, color = c.accent,
+            modifier = Modifier.clip(ReGxShapes.sm).clickable(onClick = onAction).padding(horizontal = 8.dp, vertical = 6.dp),
+        )
     }
 }
 

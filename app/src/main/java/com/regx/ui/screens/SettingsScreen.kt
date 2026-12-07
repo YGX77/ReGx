@@ -311,7 +311,7 @@ private fun StudioBanner(onOpen: () -> Unit) {
     Row(
         Modifier.padding(16.dp).fillMaxWidth()
             .clip(com.regx.ui.theme.ReGxShapes.lg)
-            .background(Brush.linearGradient(listOf(c.accent, lerp(c.accent, Color(0xFFB06DE3), 0.7f))))
+            .background(c.accent)
             .tappable(onOpen)
             .padding(20.dp),
         verticalAlignment = Alignment.CenterVertically,

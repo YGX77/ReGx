@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.regx.ui.Load
@@ -81,19 +82,15 @@ enum class Genre(val title: String, val query: String, val from: Long, val to: L
     CLASSICAL("Classical", "classical music", 0xFF8D99AE, 0xFF2B2D42, Icons.Rounded.SelfImprovement),
 }
 
-/** Browse-all tile: gradient, bold title top-left, a big tilted glyph bottom-right. */
+/** The genre's single colour (between its two old gradient stops, so text stays white-readable). */
+val Genre.color: Color get() = lerp(Color(from), Color(to), 0.45f)
+
+/** Browse-all tile: one flat colour, title top-left, a small icon bottom-right. */
 @Composable
 fun GenreTile(g: Genre, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier.height(96.dp).clip(ReGxShapes.md)
-            .background(Brush.linearGradient(listOf(Color(g.from), Color(g.to))))
-            .tappable(onClick)
-    ) {
-        Text(g.title, style = ReGxType.subhead, color = Color.White, modifier = Modifier.padding(12.dp))
-        Icon(
-            g.icon, null, tint = Color.White.copy(alpha = 0.85f),
-            modifier = Modifier.align(Alignment.BottomEnd).offset(x = 10.dp, y = 8.dp).size(64.dp).rotate(22f),
-        )
+    Box(modifier.height(88.dp).clip(ReGxShapes.md).background(g.color).tappable(onClick)) {
+        Text(g.title, style = ReGxType.label14.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = Color.White, modifier = Modifier.padding(14.dp))
+        Icon(g.icon, null, tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).size(26.dp))
     }
 }
 
@@ -112,7 +109,7 @@ fun GenreScreen(g: Genre) {
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = env.contentPadding.calculateBottomPadding())) {
         item {
-            Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(g.from), Color(g.to).copy(alpha = 0.6f), Color.Transparent)))) {
+            Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(g.color, g.color.copy(alpha = 0.5f), Color.Transparent)))) {
                 Column(Modifier.padding(top = env.contentPadding.calculateTopPadding())) {
                     TopBar("", onBack = { env.nav.back() })
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

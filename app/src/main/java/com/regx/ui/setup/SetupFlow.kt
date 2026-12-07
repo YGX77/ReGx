@@ -258,7 +258,7 @@ private fun Welcome() {
     val c = ReGx.colors
     Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(96.dp).clip(CircleShape).background(Brush.linearGradient(listOf(c.accent, lerp(c.accent, Color(0xFFB06DE3), 0.7f)))),
+            Modifier.size(96.dp).clip(CircleShape).background(Brush.linearGradient(listOf(c.accent, c.accent))),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Rounded.GraphicEq, null, tint = c.onAccent, modifier = Modifier.size(52.dp)) }
         Spacer(Modifier.height(24.dp))
