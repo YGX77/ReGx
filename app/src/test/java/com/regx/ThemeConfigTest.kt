@@ -1,6 +1,13 @@
 package com.regx
 
 import com.regx.customization.Appearance
+import com.regx.customization.AnimationConfig
+import com.regx.customization.HomeConfig
+import com.regx.customization.MiniPlayerConfig
+import com.regx.customization.NavigationConfig
+import com.regx.customization.NowPlayingConfig
+import com.regx.customization.NpBackground
+import com.regx.customization.NpLayout
 import com.regx.customization.BaseTheme
 import com.regx.customization.ColorHex
 import com.regx.customization.HomeSection
@@ -87,5 +94,26 @@ class ThemeConfigTest {
         assertEquals(0x806D6FE3.toInt(), ColorHex.parse("#806D6FE3"))
         assertEquals(null, ColorHex.parse("#12345"))
         assertEquals("#6D6FE3", ColorHex.format(0xFF6D6FE3.toInt()))
+    }
+
+    @Test fun presetsChangeTheLookButKeepYourLayout() {
+        val mine = ThemeConfig(
+            home = HomeConfig(order = HomeSection.entries.reversed(), hidden = setOf(HomeSection.TRENDING), shortcutCount = 4),
+            navigation = NavigationConfig(order = listOf(NavTab.LIBRARY, NavTab.HOME, NavTab.SEARCH), hidden = setOf(NavTab.SEARCH)),
+            miniPlayer = MiniPlayerConfig(showPrevious = true, showLike = false),
+            nowPlaying = NowPlayingConfig(layout = NpLayout.CLASSIC),
+            animations = AnimationConfig(intensity = 0.5f),
+        ).sanitized()
+        val after = mine.withLookOf(com.regx.customization.Presets.neon.config)
+        assertEquals(mine.home, after.home)
+        assertEquals(mine.navigation.order, after.navigation.order)
+        assertEquals(mine.navigation.hidden, after.navigation.hidden)
+        assertEquals(true, after.miniPlayer.showPrevious)
+        assertEquals(false, after.miniPlayer.showLike)
+        assertEquals(NpLayout.CLASSIC, after.nowPlaying.layout)
+        assertEquals(0.5f, after.animations.intensity)
+        assertEquals("#00E5C3", after.appearance.accent)
+        assertEquals(NpBackground.ANIMATED, after.nowPlaying.background)
+        assertEquals(after, after.withLookOf(com.regx.customization.Presets.neon.config))
     }
 }

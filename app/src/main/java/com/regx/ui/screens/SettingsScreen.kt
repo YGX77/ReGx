@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,6 +67,9 @@ fun SettingsScreen() {
             scope.launch { repo.setAudioQuality(if (it == 0) AudioQuality.BEST else AudioQuality.DATA_SAVER) }
         })
         Hint("Best picks the highest bitrate YouTube offers (usually Opus 160 kbps). Data saver picks the smallest stream.")
+
+        Section("Sound")
+        SoundSection()
 
         Section("Downloads")
         DownloadsRow()
@@ -183,10 +187,49 @@ private fun AccountRow() {
     )
 }
 
+/** Crossfade, equalizer preset, bass boost, loudness boost. */
+@Composable
+private fun SoundSection() {
+    val env = LocalScreenEnv.current
+    val c = ReGx.colors
+    val scope = rememberCoroutineScope()
+    val repo = env.container.settings
+    val s by repo.settings.collectAsState(com.regx.data.Settings())
+    val presets = remember { com.regx.playback.AudioEffects.presetNames() }
+
+    @Composable
+    fun SliderLine(label: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, text: String, onDone: (Float) -> Unit) {
+        var v by remember(value) { mutableStateOf(value) }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = ReGxType.label14, color = c.text, modifier = Modifier.weight(1f))
+                MonoLabel(text.replace("%v", v.roundToInt().toString()))
+            }
+            androidx.compose.material3.Slider(v, { v = it }, valueRange = range, steps = steps, onValueChangeFinished = { onDone(v) })
+        }
+    }
+
+    SliderLine("Crossfade", s.crossfadeSec.toFloat(), 0f..12f, 11, if (s.crossfadeSec == 0) "Off" else "%v s") { scope.launch { repo.setCrossfade(it.roundToInt()) } }
+    Hint("Songs overlap and fade into each other for this many seconds.")
+
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Equalizer", style = ReGxType.label14, color = c.text, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(s.eqEnabled, { v -> scope.launch { repo.setEqEnabled(v); if (v && s.eqPreset.isEmpty()) presets.firstOrNull()?.let { repo.setEqPreset(it) } } }, enabled = presets.isNotEmpty())
+    }
+    if (presets.isEmpty()) Hint("This phone doesn't offer an equalizer to apps.")
+    else if (s.eqEnabled) TagRow(presets, presets.indexOf(s.eqPreset), { scope.launch { repo.setEqPreset(presets[it]) } }, Modifier.padding(vertical = 6.dp))
+
+    SliderLine("Bass boost", s.bassBoost / 10f, 0f..100f, 0, if (s.bassBoost == 0) "Off" else "%v %") { scope.launch { repo.setBassBoost((it * 10).roundToInt()) } }
+    SliderLine("Loudness boost", s.loudnessBoost / 100f, 0f..10f, 9, if (s.loudnessBoost == 0) "Off" else "+%v dB") { scope.launch { repo.setLoudnessBoost((it * 100).roundToInt()) } }
+    Hint("Loudness boost makes quiet songs louder; keep it low to avoid distortion.")
+}
+
 @Composable
 private fun DownloadsRow() {
     val env = LocalScreenEnv.current
     val c = ReGx.colors
+    val scope = rememberCoroutineScope()
+    val settings by env.container.settings.settings.collectAsState(com.regx.data.Settings())
     val done = env.downloads.values.filter { it.status == com.regx.playback.Downloads.Status.DONE }
     var confirm by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -196,7 +239,11 @@ private fun DownloadsRow() {
         )
         if (env.downloads.isNotEmpty()) com.regx.ui.components.TintButton("Remove all") { confirm = true }
     }
-    Hint("Downloaded songs are saved inside ReGx at the best quality and play with no connection. They stay until you remove them.")
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Download on Wi-Fi only", style = ReGxType.label14, color = c.text, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Switch(settings.wifiOnlyDownloads, { v -> scope.launch { env.container.settings.setWifiOnlyDownloads(v) } })
+    }
+    Hint("Downloaded songs are saved inside ReGx at the best quality and play with no connection. They stay until you remove them. To use one in another app, choose “Save to phone as file” in its menu (goes to Music/ReGx).")
     if (confirm) androidx.compose.material3.AlertDialog(
         onDismissRequest = { confirm = false },
         containerColor = c.surfaceStrong,

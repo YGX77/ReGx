@@ -26,8 +26,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             val cfg by container.customization.config.collectAsState()
             val dark = remember(cfg.appearance) { com.regx.ui.theme.buildColors(cfg.appearance, null).isDark }
-            LaunchedEffect(dark) {
-                val bars = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            // The player is always dark, so its status bar needs light icons on light themes too.
+            val darkBars = dark || nav.playerOpen
+            LaunchedEffect(darkBars) {
+                val bars = if (darkBars) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                 else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }

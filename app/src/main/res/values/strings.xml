@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">ReGx</string>
     <string name="downloads_channel">Downloads</string>
+    <string name="widget_description">Now playing, with play, previous and next</string>
 </resources>

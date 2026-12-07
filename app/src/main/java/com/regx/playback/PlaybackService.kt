@@ -23,16 +23,18 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaLibraryService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.regx.MainActivity
+import kotlinx.coroutines.launch
 import com.regx.ReGxApp
 import com.regx.source.youtube.YouTubeParsing
 
 /**
- * Background playback: ExoPlayer inside a MediaSessionService, so playback keeps going with the
- * screen off and the system shows the media notification / lock-screen controls.
+ * Background playback: ExoPlayer inside a MediaLibraryService, so playback keeps going with the
+ * screen off, the system shows the media notification / lock-screen controls, and Android Auto can
+ * browse the library ([LibraryBrowser]). Also keeps the home-screen widget up to date.
  *
  * Data path for a track ("ytm://<videoId>"): downloads ([Downloads.cache], read-only) → streaming
  * [CacheDataSource] (key "yt:<id>", so cached audio survives URL expiry) → [YouTubeDataSource],
@@ -40,9 +42,13 @@ import com.regx.source.youtube.YouTubeParsing
  * (content://) go straight to the platform data source. [Prefetcher] warms the next tracks.
  * [PlaybackTimer] records the timings.
  */
-class PlaybackService : MediaSessionService() {
-    private var session: MediaSession? = null
+class PlaybackService : MediaLibraryService() {
+    private var session: MediaLibraryService.MediaLibrarySession? = null
+    private var widget: PlayerWidgetUpdater? = null
     private var prefetcher: Prefetcher? = null
+    private var crossfader: Crossfader? = null
+    private var effects: AudioEffects? = null
+    private var settingsJob: kotlinx.coroutines.Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -90,6 +96,14 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         player.addListener(TimingListener(player))
+        val fader = Crossfader(this, player, mediaSources).also { crossfader = it }
+        val fx = AudioEffects(player).also { effects = it }
+        settingsJob = container.appScope.launch {
+            container.settings.settings.collect { s ->
+                fader.seconds = s.crossfadeSec
+                fx.apply(s)
+            }
+        }
         prefetcher = Prefetcher(player, { container.youtube }, ytCache(reportTimings = false), container.downloads).also(player::addListener)
 
         val open = PendingIntent.getActivity(
@@ -97,24 +111,13 @@ class PlaybackService : MediaSessionService() {
             Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_OPEN_PLAYER).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, player)
+        session = MediaLibraryService.MediaLibrarySession.Builder(this, player, LibraryBrowser(container, container.appScope))
             .setSessionActivity(open)
-            .setCallback(object : MediaSession.Callback {
-                override fun onAddMediaItems(
-                    mediaSession: MediaSession,
-                    controller: MediaSession.ControllerInfo,
-                    mediaItems: MutableList<MediaItem>,
-                ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(
-                    mediaItems.map { item ->
-                        val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
-                        if (uri != null && item.localConfiguration == null) item.buildUpon().setUri(uri).build() else item
-                    }.toMutableList()
-                )
-            })
             .build()
+        widget = PlayerWidgetUpdater(this, player).also(player::addListener)
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibraryService.MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = session?.player
@@ -122,6 +125,10 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        settingsJob?.cancel()
+        widget?.release()
+        crossfader?.release()
+        effects?.release()
         prefetcher?.release()
         session?.run { player.release(); release() }
         session = null

@@ -87,7 +87,36 @@ object Presets {
         ),
     )
 
-    val all: List<Preset> = listOf(regx, amoled, midnightGlass, artwork, sunset, neon, paper, mono)
+    val ocean = Preset(
+        "ocean", "Ocean", "Deep navy, sea-glass teal, soft glass.",
+        ThemeConfig(
+            appearance = Appearance(
+                base = BaseTheme.CUSTOM, customBackground = "#07131C", accent = "#3CC8C8",
+                gradientSource = GradientSource.CUSTOM, gradientColor = "#0E5C7A", gradientSecondColor = "#04202B", gradientStrength = 0.7f, cornerScale = 1.15f,
+            ),
+            glass = Glass(intensity = 1.2f, tintStrength = 0.12f, borderOpacity = 0.12f, cards = SurfaceGlass(blur = true, blurRadius = 18f, opacity = 0.7f)),
+            nowPlaying = NowPlayingConfig(background = NpBackground.BLURRED_ART, playButton = PlayButton.CIRCLE_ACCENT, lyrics = LyricsLook(activeColor = LyricsColor.ACCENT)),
+            miniPlayer = MiniPlayerConfig(color = MiniColor.GLASS),
+            navigation = NavigationConfig(background = NavBackground.GLASS),
+            typography = TypographyConfig(font = FontChoice.MANROPE),
+        ),
+    )
+
+    val rose = Preset(
+        "rose", "Rosé", "Dusty rose and wine, gentle and warm.",
+        ThemeConfig(
+            appearance = Appearance(
+                base = BaseTheme.CUSTOM, customBackground = "#160B10", accent = "#F48FB1",
+                gradientSource = GradientSource.CUSTOM, gradientColor = "#8E3B5B", gradientSecondColor = "#2A0E1A", gradientStrength = 0.65f, cornerScale = 1.3f,
+            ),
+            nowPlaying = NowPlayingConfig(background = NpBackground.ART_GRADIENT, playButton = PlayButton.SQUIRCLE_ACCENT, lyrics = LyricsLook(activeColor = LyricsColor.ARTWORK)),
+            miniPlayer = MiniPlayerConfig(color = MiniColor.ARTWORK, progress = ProgressStyle.RING, cornerRadius = 20),
+            navigation = NavigationConfig(indicator = NavIndicator.DOT),
+            typography = TypographyConfig(font = FontChoice.OUTFIT, headingWeight = 600),
+        ),
+    )
+
+    val all: List<Preset> = listOf(regx, amoled, midnightGlass, artwork, sunset, neon, ocean, rose, paper, mono)
 
     fun byId(id: String) = all.firstOrNull { it.id == id }
 }

@@ -38,6 +38,26 @@ data class ThemeConfig(
         typography = typography.sanitized(),
     )
 
+    /**
+     * This config with the look of [preset] (colours, glass, type, player and bar styles) but
+     * your own layout kept: Home sections, tab order and hidden tabs, mini-player buttons and
+     * sizes, player layout, lyrics size, animations and performance mode.
+     */
+    fun withLookOf(preset: ThemeConfig): ThemeConfig {
+        val p = preset.sanitized()
+        return copy(
+            appearance = p.appearance,
+            glass = p.glass,
+            typography = p.typography,
+            nowPlaying = nowPlaying.copy(
+                background = p.nowPlaying.background, playButton = p.nowPlaying.playButton, seek = p.nowPlaying.seek,
+                lyrics = nowPlaying.lyrics.copy(activeColor = p.nowPlaying.lyrics.activeColor, glow = p.nowPlaying.lyrics.glow),
+            ),
+            miniPlayer = miniPlayer.copy(layout = p.miniPlayer.layout, color = p.miniPlayer.color, progress = p.miniPlayer.progress, cornerRadius = p.miniPlayer.cornerRadius),
+            navigation = navigation.copy(icons = p.navigation.icons, labels = p.navigation.labels, indicator = p.navigation.indicator, background = p.navigation.background),
+        ).sanitized()
+    }
+
     companion object {
         const val CURRENT_VERSION = 1
     }
@@ -96,6 +116,8 @@ data class Glass(
     /** Scales every blur radius (0..2). */
     val intensity: Float = 1f,
     val tint: String = "#6D6FE3",
+    /** Use the accent colour as the tint (until a tint is picked by hand). */
+    val tintFollowsAccent: Boolean = true,
     val tintStrength: Float = 0.10f,
     val borderOpacity: Float = 0.08f,
     /** Darkens what is behind the player and overlays (0..0.9). */

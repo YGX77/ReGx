@@ -113,6 +113,60 @@ class Downloads(
         }
     }
 
+    /** Downloads wait for Wi-Fi (an unmetered network) when [on]. */
+    fun setWifiOnly(on: Boolean) {
+        manager.requirements = Requirements(if (on) Requirements.NETWORK_UNMETERED else Requirements.NETWORK)
+    }
+
+    /**
+     * Copies a downloaded song to the phone's Music/ReGx folder as a normal audio file (M4A or
+     * WebM/Opus, whichever YouTube served), so other apps can play it. Returns the file name.
+     */
+    suspend fun saveAsFile(t: Track): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val id = YouTubeParsing.videoId(t.streamUri) ?: throw java.io.IOException("Not a YouTube song")
+        val key = YouTubeParsing.cacheKey(id, smallest = false)
+        val source = CacheDataSource.Factory().setCache(cache).setCacheKeyFactory(cacheKeys)
+            .setUpstreamDataSourceFactory(null) // cache only: fails if the song isn't fully downloaded
+            .setCacheWriteDataSinkFactory(null)
+            .createDataSource()
+        val spec = DataSpec.Builder().setUri(t.streamUri).setKey(key).build()
+        val resolver = context.contentResolver
+        val buf = ByteArray(64 * 1024)
+        source.open(spec)
+        try {
+            var n = source.read(buf, 0, buf.size)
+            if (n <= 0) throw java.io.IOException("This song isn't downloaded yet")
+            // Container from the first bytes: Matroska/WebM starts with 1A 45 DF A3, MP4 has "ftyp" at 4.
+            val webm = n >= 4 && buf[0] == 0x1A.toByte() && buf[1] == 0x45.toByte() && buf[2] == 0xDF.toByte() && buf[3] == 0xA3.toByte()
+            val ext = if (webm) "webm" else "m4a"
+            val mime = if (webm) "audio/webm" else "audio/mp4"
+            val name = "${t.artist} - ${t.title}".replace(Regex("""[\\/:*?"<>|]"""), "_").take(120) + ".$ext"
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Audio.Media.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.Audio.Media.MIME_TYPE, mime)
+                put(android.provider.MediaStore.Audio.Media.RELATIVE_PATH, "Music/ReGx")
+                put(android.provider.MediaStore.Audio.Media.TITLE, t.title)
+                put(android.provider.MediaStore.Audio.Media.ARTIST, t.artist)
+                t.album?.let { put(android.provider.MediaStore.Audio.Media.ALBUM, it) }
+                put(android.provider.MediaStore.Audio.Media.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(android.provider.MediaStore.Audio.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
+                ?: throw java.io.IOException("Couldn't create the file")
+            try {
+                resolver.openOutputStream(uri)!!.use { out ->
+                    while (n > 0) { out.write(buf, 0, n); n = source.read(buf, 0, buf.size) }
+                }
+                resolver.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+            name
+        } finally {
+            source.close()
+        }
+    }
+
     fun remove(t: Track) = DownloadService.sendRemoveDownload(context, ReGxDownloadService::class.java, t.id, false)
 
     fun removeAll() = DownloadService.sendRemoveAllDownloads(context, ReGxDownloadService::class.java, false)

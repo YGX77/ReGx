@@ -5,6 +5,7 @@ import com.regx.source.youtube.InnerTubeParser
 import com.regx.source.youtube.YouTubeParsing
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -48,5 +49,19 @@ class InnerTubeLiveCheck {
         }
         val big = it.playlist("RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs", max = 300)
         println("big playlist '${big.album.title}': ${big.tracks.size}")
+    }
+
+    @Test fun artistPage() = runBlocking {
+        assumeTrue(System.getenv("REGX_LIVE") == "1")
+        val it = InnerTube(OkHttpClient(), { null }, Locale.US)
+        for (name in listOf("Daft Punk", "Lena Chamamyan", "Daft Punk - Topic")) {
+            val id = it.findArtist(name)
+            println("artist '$name' -> $id")
+            assertNotNull(id)
+            val page = it.artist(id!!)
+            println("  ${page.name} art=${page.thumbnail != null} desc=${page.description?.take(40)}")
+            page.shelves.forEach { s -> println("  shelf '${s.title}': ${s.items.size} — " + s.items.take(3).joinToString { i -> "${i.kind}:${i.title}" }) }
+            assertTrue(page.shelves.any { s -> s.items.any { i -> i.videoId != null } })
+        }
     }
 }

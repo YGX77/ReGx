@@ -191,7 +191,7 @@ private fun StudioHome(onOpen: (String) -> Unit) {
         }
         item {
             LazyRow(contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(Presets.all, key = { "p" + it.id }) { p -> ThemeSwatch(p.name, p.config, cfg == p.config.sanitized()) { repo.apply(p.config) } }
+                items(Presets.all, key = { "p" + it.id }) { p -> ThemeSwatch(p.name, p.config, cfg == cfg.withLookOf(p.config)) { repo.apply(cfg.withLookOf(p.config)) } }
                 items(saved, key = { "s" + it.id }) { t -> ThemeSwatch(t.name, t.config, cfg == t.config) { repo.apply(t.config) } }
             }
         }
@@ -435,7 +435,8 @@ private fun LazyListScope.glass(cfg: ThemeConfig, update: Update) {
         Group("Glass") {
             SwitchRow("Glass effects", g.enabled, if (Build.VERSION.SDK_INT < 31) "Real blur needs Android 12 or newer; you'll get translucency instead." else null) { v -> set { it.copy(enabled = v) } }
             SliderRow("Blur intensity", g.intensity, 0f..2f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(intensity = v) } }
-            ColorRow("Glass tint", g.tint) { v -> set { it.copy(tint = v) } }
+            SwitchRow("Tint follows accent", g.tintFollowsAccent) { v -> set { it.copy(tintFollowsAccent = v) } }
+            if (!g.tintFollowsAccent) ColorRow("Glass tint", g.tint) { v -> set { it.copy(tint = v) } }
             SliderRow("Tint strength", g.tintStrength, 0f..0.6f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(tintStrength = v) } }
             SliderRow("Border opacity", g.borderOpacity, 0f..0.6f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(borderOpacity = v) } }
             SliderRow("Background dimming", g.dimming, 0f..0.9f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(dimming = v) } }
@@ -706,7 +707,7 @@ private fun ThemesPage(onBack: () -> Unit) {
         }
         item { Text("Presets", style = ReGxType.heading, color = c.text, modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 6.dp)) }
         items(Presets.all, key = { "p" + it.id }) { p: Preset ->
-            ThemeRow(p.name, p.config, cfg == p.config.sanitized(), subtitle = p.description, onApply = { repo.apply(p.config) }) {}
+            ThemeRow(p.name, p.config, cfg == cfg.withLookOf(p.config), subtitle = p.description, onApply = { repo.apply(cfg.withLookOf(p.config)) }) {}
         }
     }
 

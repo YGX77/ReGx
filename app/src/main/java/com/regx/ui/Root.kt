@@ -111,11 +111,19 @@ private fun RootContent(container: AppContainer, nav: Navigator, cache: UiCache,
             onAddToPlaylist = { addToPlaylist = listOf(it) },
             onStartRadio = { container.player.startRadio(it); toast("Starting radio") },
             onGoToAlbum = { t -> t.albumId?.let { nav.playerOpen = false; nav.push(Screen.AlbumPage(t.source, it, t.album)) } },
+            onGoToArtist = { t -> nav.playerOpen = false; nav.push(Screen.Artist(t.artist.substringBefore(",").substringBefore(" & ").trim())) },
             isLiked = { it.id in liked },
             downloadStatus = { downloadStatus[it.id] },
             canDownload = container.downloads::canDownload,
             onDownload = { container.downloads.download(listOf(it)); toast("Downloading") },
             onRemoveDownload = { container.downloads.remove(it); toast("Download removed") },
+            onSaveFile = { t ->
+                scope.launch {
+                    runCatching { container.downloads.saveAsFile(t) }
+                        .onSuccess { toast("Saved to Music/ReGx") }
+                        .onFailure { toast(it.message ?: "Couldn't save the file") }
+                }
+            },
         )
     }
 
@@ -165,6 +173,7 @@ private fun RootContent(container: AppContainer, nav: Navigator, cache: UiCache,
                                 Screen.Diagnostics -> DiagnosticsScreen()
                                 Screen.Studio -> StudioScreen()
                                 is Screen.Genre -> GenreScreen(s.genre)
+                                is Screen.Artist -> com.regx.ui.screens.ArtistScreen(s)
                                 Screen.SignIn -> com.regx.ui.screens.SignInScreen()
                             }
                         }

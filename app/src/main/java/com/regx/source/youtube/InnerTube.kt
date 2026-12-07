@@ -101,6 +101,29 @@ class InnerTube(
         return call("browse", buildJsonObject { put("continuation", token) })
     }
 
+    // ---- Artists ------------------------------------------------------------------------------------
+
+    data class ArtistPage(
+        val browseId: String,
+        val name: String,
+        val thumbnail: String?,
+        val description: String?,
+        /** "Top songs", "Albums", "Singles & EPs", "Videos", "Fans might also like"… */
+        val shelves: List<InnerTubeParser.Shelf>,
+    )
+
+    /** The YouTube Music artist page id for [name] (best match from a search), or null. */
+    suspend fun findArtist(name: String): String? =
+        InnerTubeParser.artistFromSearch(call("search", buildJsonObject { put("query", name) }, auth = false), name)
+
+    /** An artist page: header and shelves. */
+    suspend fun artist(browseId: String): ArtistPage {
+        val r = browse(browseId)
+        val h = InnerTubeParser.header(r)
+        val shelves = InnerTubeParser.shelves(r).filter { it.items.isNotEmpty() }
+        return ArtistPage(browseId, h.title ?: "Artist", h.thumbnail, h.description, shelves)
+    }
+
     // ---- Account features ------------------------------------------------------------------------
 
     data class Profile(val name: String, val handle: String?, val photo: String?)
@@ -445,6 +468,22 @@ object InnerTubeParser {
         val listId = findAll(root, "watchPlaylistEndpoint").firstNotNullOfOrNull { it.at("playlistId").str() }
             ?: root.at("microformat", "microformatDataRenderer", "urlCanonical").str()?.substringAfter("list=", "")?.takeIf { it.isNotEmpty() }
         return Header(title, strap, year, art, desc?.take(600), listId)
+    }
+
+    /**
+     * The artist id from a search answer: the top-result card or an artist row whose name matches
+     * [name] (case-insensitive), else the first artist found.
+     */
+    fun artistFromSearch(root: JsonElement?, name: String): String? {
+        val wanted = YouTubeParsing.cleanArtist(name).lowercase().substringBefore(",").substringBefore(" & ").trim()
+        val found = mutableListOf<Pair<String, String>>() // title to browseId
+        for (card in findAll(root, "musicCardShelfRenderer")) {
+            val run = card.at("title", "runs", 0)
+            val id = run.at("navigationEndpoint", "browseEndpoint", "browseId").str()
+            if (id != null && kindOf(pageType(run)) == Kind.ARTIST) found += (run.at("text").str().orEmpty() to id)
+        }
+        items(root).filter { it.kind == Kind.ARTIST && it.browseId != null }.forEach { found += (it.title to it.browseId!!) }
+        return (found.firstOrNull { it.first.lowercase().trim() == wanted } ?: found.firstOrNull())?.second
     }
 
     fun profile(root: JsonElement?): InnerTube.Profile? {

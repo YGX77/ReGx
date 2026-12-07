@@ -99,7 +99,7 @@ fun CollectionPage(
     val env = LocalScreenEnv.current
     val c = ReGx.colors
     val palette = rememberArtworkPalette(artForColor)
-    val tone = if (ReGx.config.appearance.dynamicColors) palette?.dominant ?: c.accent else c.accent
+    val tone = com.regx.ui.theme.backdropTone(if (ReGx.config.appearance.dynamicColors) palette?.dominant ?: c.accent else c.accent, c.isDark)
     val playingHere = tracks.any { env.isPlaying(it) }
     val barAlpha by remember { derivedStateOf { if (listState.firstVisibleItemIndex > 0) 1f else (listState.firstVisibleItemScrollOffset / 600f).coerceIn(0f, 1f) } }
     var menuOpen by remember { mutableStateOf(false) }

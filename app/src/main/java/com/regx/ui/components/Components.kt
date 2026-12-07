@@ -43,6 +43,8 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.SaveAlt
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.DownloadForOffline
@@ -412,6 +414,7 @@ data class TrackActions(
     val onAddToPlaylist: (Track) -> Unit,
     val onStartRadio: ((Track) -> Unit)? = null,
     val onGoToAlbum: ((Track) -> Unit)? = null,
+    val onGoToArtist: ((Track) -> Unit)? = null,
     val onRemove: ((Track) -> Unit)? = null,
     val isLiked: (Track) -> Boolean,
     /** Offline downloads: null status = not downloaded. */
@@ -419,6 +422,8 @@ data class TrackActions(
     val canDownload: (Track) -> Boolean = { false },
     val onDownload: (Track) -> Unit = {},
     val onRemoveDownload: (Track) -> Unit = {},
+    /** Copy a downloaded song to the phone's Music folder. */
+    val onSaveFile: (Track) -> Unit = {},
 )
 
 /**
@@ -529,10 +534,14 @@ fun TrackMenu(track: Track, expanded: Boolean, onDismiss: () -> Unit, actions: T
         item(if (liked) "Remove from Liked" else "Like", if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder) { actions.onToggleLike(track) }
         item("Add to playlist", Icons.AutoMirrored.Rounded.PlaylistAdd) { actions.onAddToPlaylist(track) }
         if (actions.canDownload(track)) when (actions.downloadStatus(track)) {
-            com.regx.playback.Downloads.Status.DONE -> item("Remove download", Icons.Rounded.DownloadForOffline) { actions.onRemoveDownload(track) }
+            com.regx.playback.Downloads.Status.DONE -> {
+                item("Save to phone as file", Icons.Rounded.SaveAlt) { actions.onSaveFile(track) }
+                item("Remove download", Icons.Rounded.DownloadForOffline) { actions.onRemoveDownload(track) }
+            }
             com.regx.playback.Downloads.Status.DOWNLOADING, com.regx.playback.Downloads.Status.QUEUED -> item("Cancel download", Icons.Rounded.Close) { actions.onRemoveDownload(track) }
             else -> item("Download", Icons.Rounded.Download) { actions.onDownload(track) }
         }
+        if (track.source == com.regx.model.Source.YOUTUBE && track.artist.isNotBlank()) actions.onGoToArtist?.let { go -> item("Go to artist", Icons.Rounded.Person) { go(track) } }
         actions.onGoToAlbum?.let { go -> if (track.albumId != null) item("Go to album", Icons.Rounded.Album) { go(track) } }
         actions.onRemove?.let { rm -> HorizontalDivider(color = c.border); item("Remove", Icons.Rounded.Close) { rm(track) } }
     }

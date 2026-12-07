@@ -100,5 +100,6 @@ class AppContainer(val app: Application) {
         // Pull library, home and likes from YouTube Music (no-op when signed out or synced recently).
         account.sync()
         downloads.init()
+        appScope.launch { settings.settings.map { it.wifiOnlyDownloads }.distinctUntilChanged().collect { downloads.setWifiOnly(it) } }
     }
 }

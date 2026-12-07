@@ -103,17 +103,33 @@ fun readableOn(color: Color, bg: Color): Color {
     return c
 }
 
+/**
+ * A colour to use as a wash behind text on a [dark] or light theme: bright artwork colours are
+ * darkened on dark themes and dark ones lightened on light themes, so titles stay readable.
+ */
+fun backdropTone(color: Color, dark: Boolean): Color {
+    var c = color
+    repeat(8) {
+        val l = c.luminance()
+        if (dark && l > 0.16f) c = lerp(c, Color.Black, 0.18f)
+        else if (!dark && l < 0.6f) c = lerp(c, Color.White, 0.2f)
+    }
+    return c
+}
+
 fun buildColors(a: Appearance, artwork: ArtworkPalette?): ReGxColors {
     val b = baseFor(a)
     val fixedAccent = hexColor(a.accent, Color(0xFF6D6FE3))
     val accent = readableOn(if (a.dynamicAccent && artwork != null) artwork.vibrant else fixedAccent, b.bg)
     val onAccent = if (accent.luminance() > 0.55f) Color(0xFF0E0E13) else Color.White
     val text = if (b.dark) Color(0xFFF5F5F7) else Color(0xFF0F0F14)
-    val gradientBase = when (a.gradientSource) {
+    val gradientBase = backdropTone(when (a.gradientSource) {
         GradientSource.ARTWORK -> artwork?.dominant ?: accent
         GradientSource.ACCENT -> accent
         GradientSource.CUSTOM -> hexColor(a.gradientColor, accent)
-    }
+    }, b.dark)
+    // A strong wash fights dark text on light themes; keep it gentler there.
+    val strength = if (b.dark) a.gradientStrength else a.gradientStrength * 0.6f
     return ReGxColors(
         bg = b.bg, bgAlt = b.bgAlt, surface = b.surface, surfaceStrong = b.surfaceStrong,
         text = text,
@@ -124,8 +140,8 @@ fun buildColors(a: Appearance, artwork: ArtworkPalette?): ReGxColors {
         accentHover = lerp(accent, if (b.dark) Color.White else Color.Black, 0.12f),
         accentSubtle = lerp(b.bg, accent, if (b.dark) 0.2f else 0.12f),
         onAccent = onAccent,
-        gradient = if (a.gradient) gradientBase.copy(alpha = a.gradientStrength) else Color.Transparent,
-        gradientSecond = if (a.gradient && a.gradientSource == GradientSource.CUSTOM) hexColor(a.gradientSecondColor, b.bg).copy(alpha = a.gradientStrength) else Color.Transparent,
+        gradient = if (a.gradient) gradientBase.copy(alpha = strength) else Color.Transparent,
+        gradientSecond = if (a.gradient && a.gradientSource == GradientSource.CUSTOM) backdropTone(hexColor(a.gradientSecondColor, b.bg), b.dark).copy(alpha = strength) else Color.Transparent,
         isDark = b.dark,
     )
 }
@@ -289,7 +305,7 @@ fun Modifier.glassSurface(
     dark: Boolean,
 ): Modifier {
     val glass: Glass = cfg.glass
-    val tint = hexColor(glass.tint, base)
+    val tint = hexColor(if (glass.tintFollowsAccent) cfg.appearance.accent else glass.tint, base)
     val tinted = if (glass.enabled) lerp(base, tint, glass.tintStrength) else base
     val opacity = if (glass.enabled) surface.opacity else 1f
     val fill = tinted.copy(alpha = opacity)

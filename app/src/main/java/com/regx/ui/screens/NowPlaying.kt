@@ -48,6 +48,11 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.material.icons.rounded.CloseFullscreen
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DragHandle
@@ -168,6 +173,9 @@ private fun rememberLivePosition(state: PlayerState): Long {
     return pos
 }
 
+/** Long-press a lyric line to share it as an image (set by [NowPlayingScreen]). */
+private val LocalLyricShare = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
+
 /**
  * Now Playing, in the layout chosen in Studio › Now Playing: Lyrics-first, Classic, Immersive or
  * Minimal. Swipe down to close, swipe the song header sideways to skip, tap a lyric to seek.
@@ -200,7 +208,20 @@ fun NowPlayingScreen(
     val plain = ((lyrics as? LyricsState.Ready)?.lyrics as? Lyrics.Plain)?.text
     val position = rememberLivePosition(state)
     val liked = track.id in likedIds
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val accent = ReGx.colors.accent
+    val share: (String) -> Unit = { text ->
+        scope.launch {
+            runCatching {
+                com.regx.ui.LyricShare.share(context, track, text, (palette?.deep ?: Color(0xFF101018)).toArgb(), (palette?.vibrant ?: accent).toArgb())
+            }
+        }
+    }
+    var fullLyrics by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = fullLyrics) { fullLyrics = false }
+    val hasLyrics = synced != null || plain != null
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalLyricShare provides share) {
     Box(
         Modifier.fillMaxSize()
             .offset { IntOffset(0, dragY.value.roundToInt()) }
@@ -229,6 +250,9 @@ fun NowPlayingScreen(
                             showLyrics && plain != null -> PlainLyrics(plain)
                             else -> CoverBlock(track, cfg, lyrics, synced != null || plain != null, Modifier) { showLyrics = true }
                         }
+                        if (showLyrics && hasLyrics) IconButton(onClick = { fullLyrics = true }, modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp)) {
+                            Icon(Icons.Rounded.OpenInFull, "Full-screen lyrics", tint = White.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
+                        }
                     }
                     ControlsPanel(state, position, container, cfg, showLyrics, synced != null || plain != null, { showLyrics = !showLyrics }, onQueue)
                 }
@@ -243,7 +267,7 @@ fun NowPlayingScreen(
                             BottomRow(state, cfg, showLyrics = false, lyricsAvailable = false, onToggleLyrics = {}, onQueue = onQueue)
                         }
                     }
-                    if (synced != null || plain != null) LyricsCard(synced, plain, position, state.isPlaying, palette, cfg) { container.player.seekTo(it) }
+                    if (synced != null || plain != null) LyricsCard(synced, plain, position, state.isPlaying, palette, cfg, onFull = { fullLyrics = true }) { container.player.seekTo(it) }
                     Spacer(Modifier.height(24.dp))
                 }
                 NpLayout.IMMERSIVE -> {
@@ -276,6 +300,33 @@ fun NowPlayingScreen(
                 }
             }
         }
+
+        // Full-screen lyrics: only the words, with small controls.
+        if (fullLyrics && hasLyrics) {
+            Box(Modifier.fillMaxSize().background(Color(0xFF0B0B12))) {
+                Backdrop(track, palette, cfg)
+                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                            Text(track.title, style = ReGxType.label14, color = White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(track.artist, style = ReGxType.label13, color = White.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = { fullLyrics = false }) { Icon(Icons.Rounded.CloseFullscreen, "Exit full-screen lyrics", tint = White) }
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        if (synced != null) SyncedLyrics(synced, position, state.isPlaying, cfg) { container.player.seekTo(it) } else if (plain != null) PlainLyrics(plain)
+                    }
+                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { container.player.previous() }) { Icon(Icons.Rounded.SkipPrevious, "Previous", tint = White) }
+                        Spacer(Modifier.width(16.dp))
+                        PlayButtonView(state, cfg.nowPlaying.playButton, 52.dp) { container.player.toggle() }
+                        Spacer(Modifier.width(16.dp))
+                        IconButton(onClick = { container.player.next() }) { Icon(Icons.Rounded.SkipNext, "Next", tint = White) }
+                    }
+                }
+            }
+        }
+    }
     }
 }
 
@@ -348,6 +399,7 @@ private fun TopRow(track: Track, state: PlayerState, container: AppContainer, ac
                     }, leadingIcon = { Icon(icon, null, tint = c.textMuted) })
                 }
                 DropdownMenuItem({ Text("Add to playlist", style = ReGxType.label14, color = c.text) }, { menu = false; onAddToPlaylist(track) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null, tint = c.textMuted) })
+                if (track.source == com.regx.model.Source.YOUTUBE && track.artist.isNotBlank()) DropdownMenuItem({ Text("Go to artist", style = ReGxType.label14, color = c.text) }, { menu = false; actions.onGoToArtist?.invoke(track) }, leadingIcon = { Icon(Icons.Rounded.Person, null, tint = c.textMuted) })
                 if (track.albumId != null) DropdownMenuItem({ Text("Go to album", style = ReGxType.label14, color = c.text) }, { menu = false; actions.onGoToAlbum?.invoke(track) }, leadingIcon = { Icon(Icons.Rounded.Album, null, tint = c.textMuted) })
                 HorizontalDivider(color = c.border)
                 listOf(15, 30, 60).forEach { m ->
@@ -377,7 +429,8 @@ private fun SongRow(track: Track, liked: Boolean, sharedArt: Modifier, modifier:
         Artwork(track.artworkUri, track.title, sharedArt.size(54.dp), artShape(ReGx.config.nowPlaying.artShape), 54.dp)
         Column(Modifier.weight(1f)) {
             Text(track.title, style = ReGxType.subhead, color = White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, style = ReGxType.label14, color = White.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, style = ReGxType.label14, color = White.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable(enabled = track.source == com.regx.model.Source.YOUTUBE) { actions.onGoToArtist?.invoke(track) })
         }
         LikeButton(liked) { actions.onToggleLike(track) }
     }
@@ -394,7 +447,8 @@ private fun TitleRow(track: Track, liked: Boolean, actions: TrackActions, contai
     ) {
         Column(Modifier.weight(1f)) {
             Text(track.title, style = ReGxType.heading, color = White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, style = ReGxType.body16, color = White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, style = ReGxType.body16, color = White.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable(enabled = track.source == com.regx.model.Source.YOUTUBE) { actions.onGoToArtist?.invoke(track) })
         }
         LikeButton(liked) { actions.onToggleLike(track) }
     }
@@ -475,6 +529,7 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, playing: Bool
 
 @Composable
 private fun LyricLineView(line: LyricLine, index: Int, active: Int, positionMs: Long, playing: Boolean, cfg: ThemeConfig, compact: Boolean, onSeek: (Long) -> Unit) {
+    val share = LocalLyricShare.current
     val look = cfg.nowPlaying.lyrics
     val motion = ReGx.motion
     val c = ReGx.colors
@@ -507,7 +562,10 @@ private fun LyricLineView(line: LyricLine, index: Int, active: Int, positionMs: 
         modifier = Modifier.fillMaxWidth()
             .graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(if (look.align == LyricsAlign.CENTER) 0.5f else 0f, 0.5f) }
             .then(if (blurDp > 0f) Modifier.blur(blurDp.dp) else Modifier)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSeek(line.timeMs) }
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() }, indication = null,
+                onLongClick = { share?.invoke(line.text) },
+            ) { onSeek(line.timeMs) }
             .padding(vertical = if (compact) 6.dp else 10.dp),
     )
 }
@@ -524,9 +582,12 @@ private fun PlainLyrics(text: String) {
 
 /** Classic layout: the lyrics card under the controls, in the cover's colour. */
 @Composable
-private fun LyricsCard(synced: List<LyricLine>?, plain: String?, position: Long, playing: Boolean, palette: ArtworkPalette?, cfg: ThemeConfig, onSeek: (Long) -> Unit) {
+private fun LyricsCard(synced: List<LyricLine>?, plain: String?, position: Long, playing: Boolean, palette: ArtworkPalette?, cfg: ThemeConfig, onFull: () -> Unit, onSeek: (Long) -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(ReGxShapes.lg).background(palette?.surface ?: Color(0xFF1C1C2A))) {
-        Text("Lyrics", style = ReGxType.subhead, color = White, modifier = Modifier.padding(start = 20.dp, top = 16.dp))
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Lyrics", style = ReGxType.subhead, color = White, modifier = Modifier.weight(1f))
+            IconButton(onClick = onFull) { Icon(Icons.Rounded.OpenInFull, "Full-screen lyrics", tint = White.copy(alpha = 0.8f), modifier = Modifier.size(20.dp)) }
+        }
         Box(Modifier.fillMaxWidth().height(380.dp)) {
             if (synced != null) SyncedLyrics(synced, position, playing, cfg, compact = true, onSeek = onSeek) else if (plain != null) PlainLyrics(plain)
         }

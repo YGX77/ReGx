@@ -24,6 +24,8 @@ sealed interface Screen {
     data object Studio : Screen
     data object SignIn : Screen
     data class Genre(val genre: com.regx.ui.screens.Genre) : Screen
+    /** A YouTube Music artist, by name (looked up) or id. */
+    data class Artist(val name: String, val browseId: String? = null) : Screen
 }
 
 private fun Tab.root(): Screen = when (this) { Tab.HOME -> Screen.Home; Tab.SEARCH -> Screen.Search; Tab.LIBRARY -> Screen.Library }
