@@ -116,4 +116,20 @@ class ThemeConfigTest {
         assertEquals(NpBackground.ANIMATED, after.nowPlaying.background)
         assertEquals(after, after.withLookOf(com.regx.customization.Presets.neon.config))
     }
+
+    /** Apple's Liquid Glass rules: glass on the floating layer only, untinted, labelled tabs. */
+    @Test fun iosGlassFollowsTheLiquidGlassRules() {
+        for (p in listOf(Presets.iosGlassDark, Presets.iosGlassLight)) {
+            val g = p.config.sanitized().glass
+            assertTrue(p.name, g.enabled && g.specular)
+            assertEquals(p.name, false, g.cards.blur)                  // content layer stays solid
+            assertTrue(p.name, g.navigation.blur && g.miniPlayer.blur)  // floating layer is glass
+            assertTrue(p.name, g.navigation.opacity in 0.6f..0.8f && g.miniPlayer.opacity in 0.6f..0.8f)
+            assertEquals(p.name, 0f, g.tintStrength)                   // no colour of its own
+            assertEquals(p.name, com.regx.customization.NavLabels.ALWAYS, p.config.navigation.labels)
+            // Round-trips through the theme file format.
+            assertEquals(p.config.sanitized(), ThemeJson.decode(ThemeJson.encode(p.config)))
+        }
+        assertTrue(Presets.all.map { it.id }.toSet().size == Presets.all.size)
+    }
 }

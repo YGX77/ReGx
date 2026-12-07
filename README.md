@@ -48,7 +48,7 @@ Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQT
   - **Home:** drag to reorder sections, hide them, choose card layout and artwork size.
   - **Mini-player:** layouts, artwork, buttons, progress style, colour, size.
   - **Now Playing**, **Navigation** (reorder, hide, icons, labels, indicators), **Animations** (intensity, speed, each animation on or off) and **Typography** (6 fonts, size, weight, letter spacing).
-  - **Themes:** 10 presets (they change the look and keep your layout), saved themes, export/import as JSON files or pasted text, reset per section or everything.
+  - **Themes:** 12 presets, including iPhone-style iOS Glass (dark and light), which change the look and keep your layout, saved themes, export/import as JSON files or pasted text, reset per section or everything.
   - **Performance mode:** turns off blur and motion.
 - **Library:** liked songs, playlists, saved albums, downloads, phone music and history. Swipe a song to play it next, long-press or use ⋮ for more.
 

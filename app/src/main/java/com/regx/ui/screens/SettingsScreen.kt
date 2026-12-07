@@ -127,7 +127,7 @@ fun SettingsScreen() {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Choose the look, player, Home, sound and motion again, with a preview of each option.", style = ReGxType.body14, color = c.textMuted, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(12.dp))
-            com.regx.ui.components.TintButton("Run setup") { env.nav.setupOpen = true }
+            com.regx.ui.components.TintButton("Run setup") { env.nav.openSetup() }
         }
 
         Section("About")

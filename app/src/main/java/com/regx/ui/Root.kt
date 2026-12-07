@@ -90,13 +90,12 @@ fun ReGxRoot(container: AppContainer, nav: Navigator, cache: UiCache) {
         when {
             // Settings not read yet: just the background, so the setup never flashes for returning users.
             setupDone == null -> Box(Modifier.fillMaxSize().background(ReGx.colors.bg))
-            setupDone == false || nav.setupOpen -> com.regx.ui.setup.SetupFlow(container) { exit ->
-                nav.setupOpen = false
+            setupDone == false || nav.setupOpen -> com.regx.ui.setup.SetupFlow(container, nav.setupStartPage) { exit, page ->
                 when (exit) {
-                    com.regx.ui.setup.SetupExit.HOME -> nav.select(Tab.HOME)
-                    com.regx.ui.setup.SetupExit.SIGN_IN -> nav.push(Screen.SignIn)
-                    com.regx.ui.setup.SetupExit.LOCAL -> { cache.libraryTab = 3; nav.select(Tab.LIBRARY) }
-                    com.regx.ui.setup.SetupExit.SPOTIFY -> { nav.select(Tab.LIBRARY); nav.push(Screen.SpotifyImport()) }
+                    com.regx.ui.setup.SetupExit.HOME -> { nav.setupFinished(); nav.select(Tab.HOME) }
+                    com.regx.ui.setup.SetupExit.SIGN_IN -> nav.openFromSetup(Tab.HOME, Screen.SignIn, page)
+                    com.regx.ui.setup.SetupExit.LOCAL -> { cache.libraryTab = 3; nav.openFromSetup(Tab.LIBRARY, null, page) }
+                    com.regx.ui.setup.SetupExit.SPOTIFY -> nav.openFromSetup(Tab.LIBRARY, Screen.SpotifyImport(), page)
                 }
             }
             else -> RootContent(container, nav, cache, cfg)

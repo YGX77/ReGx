@@ -310,9 +310,20 @@ fun Modifier.glassSurface(
     val opacity = if (glass.enabled) surface.opacity else 1f
     val fill = tinted.copy(alpha = opacity)
     val blur = haze != null && blurActive(cfg, surface)
-    val bordered = if (glass.enabled && glass.borderOpacity > 0f) {
-        Modifier.border(1.dp, (if (dark) Color.White else Color.Black).copy(alpha = glass.borderOpacity), shape)
-    } else Modifier
+    val bordered = when {
+        !glass.enabled || glass.borderOpacity <= 0f -> Modifier
+        // Light rim: bright along the top edge, fading out toward the bottom.
+        glass.specular -> Modifier.border(
+            1.dp,
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to Color.White.copy(alpha = (glass.borderOpacity * 2.2f).coerceAtMost(0.7f)),
+                0.45f to Color.White.copy(alpha = glass.borderOpacity * 0.5f),
+                1f to (if (dark) Color.White.copy(alpha = glass.borderOpacity * 0.35f) else Color.Black.copy(alpha = glass.borderOpacity * 0.5f)),
+            ),
+            shape,
+        )
+        else -> Modifier.border(1.dp, (if (dark) Color.White else Color.Black).copy(alpha = glass.borderOpacity), shape)
+    }
     return this
         .clip(shape)
         .then(

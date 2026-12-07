@@ -40,24 +40,57 @@ class Navigator {
     private val stacks = mutableStateMapOf<Tab, List<Screen>>()
     var playerOpen by mutableStateOf(false)
     var queueOpen by mutableStateOf(false)
-    /** The setup pages, opened again from Settings. */
+    /** The setup pages (first run, or opened again from Settings). */
     var setupOpen by mutableStateOf(false)
+    /** Page the setup opens on. */
+    var setupStartPage by mutableStateOf(0)
+        private set
+
+    /**
+     * Set while a screen opened from the setup's last page (sign-in, Spotify import, phone music)
+     * is showing: Back from it returns to the setup instead of Home.
+     */
+    private data class SetupReturn(val tab: Tab, val depth: Int, val pushed: Boolean)
+    private var setupReturn by mutableStateOf<SetupReturn?>(null)
 
     val current: Screen get() = stacks[tab]?.lastOrNull() ?: tab.root()
-    val canGoBack: Boolean get() = playerOpen || queueOpen || (stacks[tab]?.size ?: 0) > 0 || tab != Tab.HOME
+    val canGoBack: Boolean get() = playerOpen || queueOpen || (stacks[tab]?.size ?: 0) > 0 || tab != Tab.HOME || setupReturn != null
 
     fun select(t: Tab) {
+        if (setupReturn?.tab != t) setupReturn = null
         if (t == tab) stacks[t] = emptyList() else tab = t
     }
+
+    /** Opens the setup from its first page (Settings › Run setup). */
+    fun openSetup() { setupReturn = null; setupStartPage = 0; setupOpen = true }
+
+    /** Leaves the setup for [screen] on [tab]; Back from there comes back to the setup. */
+    fun openFromSetup(tab: Tab, screen: Screen?, returnPage: Int) {
+        setupOpen = false
+        this.tab = tab
+        if (screen != null) push(screen)
+        setupStartPage = returnPage
+        setupReturn = SetupReturn(tab, stacks[tab]?.size ?: 0, screen != null)
+    }
+
+    /** The setup closed normally (Start listening or Skip). */
+    fun setupFinished() { setupOpen = false; setupReturn = null; setupStartPage = 0 }
 
     fun push(s: Screen) { stacks[tab] = (stacks[tab] ?: emptyList()) + s }
 
     fun openAlbum(a: Album) = push(Screen.AlbumPage(a.source, a.id, a.title))
 
     fun back(): Boolean {
+        val ret = setupReturn
         when {
             queueOpen -> queueOpen = false
             playerOpen -> playerOpen = false
+            // Back from the screen the setup opened: return to the setup page it came from.
+            ret != null && tab == ret.tab && (stacks[tab]?.size ?: 0) == ret.depth -> {
+                if (ret.pushed) stacks[tab] = stacks[tab]!!.dropLast(1)
+                setupReturn = null
+                setupOpen = true
+            }
             (stacks[tab]?.size ?: 0) > 0 -> stacks[tab] = stacks[tab]!!.dropLast(1)
             tab != Tab.HOME -> tab = Tab.HOME
             else -> return false

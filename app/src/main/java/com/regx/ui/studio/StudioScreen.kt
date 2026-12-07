@@ -435,6 +435,7 @@ private fun LazyListScope.glass(cfg: ThemeConfig, update: Update) {
         Group("Glass") {
             SwitchRow("Glass effects", g.enabled, if (Build.VERSION.SDK_INT < 31) "Real blur needs Android 12 or newer; you'll get translucency instead." else null) { v -> set { it.copy(enabled = v) } }
             SliderRow("Blur intensity", g.intensity, 0f..2f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(intensity = v) } }
+            SwitchRow("Light rim", g.specular, "The glass edge catches light along the top, like real glass") { v -> set { it.copy(specular = v) } }
             SwitchRow("Tint follows accent", g.tintFollowsAccent) { v -> set { it.copy(tintFollowsAccent = v) } }
             if (!g.tintFollowsAccent) ColorRow("Glass tint", g.tint) { v -> set { it.copy(tint = v) } }
             SliderRow("Tint strength", g.tintStrength, 0f..0.6f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(tintStrength = v) } }

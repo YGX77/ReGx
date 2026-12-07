@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+- **iOS Glass and iOS Glass Light themes:** iPhone-style, built to Apple's Liquid Glass rules. Frosted glass is
+  only on the tab bar and the floating capsule mini player (content stays solid), with a regular blur, no tint,
+  and a light rim. The song's artwork colours the background, system blue marks only the selected tab and
+  primary actions, tab labels are always shown, corners are large and covers are squircles, and type is set tight
+  with no monospaced metadata.
+- **Light rim** option for glass (Studio › Glass): the edge catches light along the top.
+- Presets now also set the cover shape.
+- **Fixed:** opening sign-in, Spotify import or phone music from the setup's last page, then pressing Back, went
+  to Home. It now returns to the setup.
+
 ## 0.7.0-alpha (alpha 7)
 - **Setup pages:** on first launch (and from Settings › Setup), a welcome and seven pages of visual choices:
   theme preset, accent colour, player layout and cover shape, mini player and tab labels, Home layout and greeting,

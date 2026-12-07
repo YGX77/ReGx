@@ -77,16 +77,17 @@ enum class SetupExit { HOME, SIGN_IN, LOCAL, SPOTIFY }
  * Open again any time from Settings.
  */
 @Composable
-fun SetupFlow(container: AppContainer, onDone: (SetupExit) -> Unit) {
+fun SetupFlow(container: AppContainer, startPage: Int = 0, onDone: (exit: SetupExit, page: Int) -> Unit) {
     val c = ReGx.colors
     val scope = rememberCoroutineScope()
     val cfg = ReGx.config
     val settings by container.settings.settings.collectAsState(Settings())
     val repo = container.customization
     val pages = 9
-    val pager = rememberPagerState { pages }
+    // Coming back from a screen opened on the last page reopens that page.
+    val pager = rememberPagerState(initialPage = startPage.coerceIn(0, pages - 1)) { pages }
     fun go(page: Int) = scope.launch { pager.animateScrollToPage(page.coerceIn(0, pages - 1)) }
-    fun finish(exit: SetupExit) = scope.launch { container.settings.setSetupDone(true); onDone(exit) }
+    fun finish(exit: SetupExit) = scope.launch { container.settings.setSetupDone(true); onDone(exit, pager.currentPage) }
     fun set(f: (ThemeConfig) -> ThemeConfig) = repo.update(f)
 
     BackHandler(enabled = pager.currentPage > 0) { go(pager.currentPage - 1) }

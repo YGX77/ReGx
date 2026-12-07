@@ -50,10 +50,10 @@ data class ThemeConfig(
             glass = p.glass,
             typography = p.typography,
             nowPlaying = nowPlaying.copy(
-                background = p.nowPlaying.background, playButton = p.nowPlaying.playButton, seek = p.nowPlaying.seek,
+                background = p.nowPlaying.background, playButton = p.nowPlaying.playButton, seek = p.nowPlaying.seek, artShape = p.nowPlaying.artShape,
                 lyrics = nowPlaying.lyrics.copy(activeColor = p.nowPlaying.lyrics.activeColor, glow = p.nowPlaying.lyrics.glow),
             ),
-            miniPlayer = miniPlayer.copy(layout = p.miniPlayer.layout, color = p.miniPlayer.color, progress = p.miniPlayer.progress, cornerRadius = p.miniPlayer.cornerRadius),
+            miniPlayer = miniPlayer.copy(layout = p.miniPlayer.layout, color = p.miniPlayer.color, progress = p.miniPlayer.progress, cornerRadius = p.miniPlayer.cornerRadius, artShape = p.miniPlayer.artShape),
             navigation = navigation.copy(icons = p.navigation.icons, labels = p.navigation.labels, indicator = p.navigation.indicator, background = p.navigation.background),
         ).sanitized()
     }
@@ -120,6 +120,11 @@ data class Glass(
     val tintFollowsAccent: Boolean = true,
     val tintStrength: Float = 0.10f,
     val borderOpacity: Float = 0.08f,
+    /**
+     * Light rim: the glass edge is brighter at the top and fades toward the bottom, like light
+     * catching real glass, instead of an even hairline.
+     */
+    val specular: Boolean = false,
     /** Darkens what is behind the player and overlays (0..0.9). */
     val dimming: Float = 0.40f,
     /** Saturation of blurred artwork backgrounds (0 = grey, 1 = as is, 2 = vivid). */

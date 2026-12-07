@@ -116,7 +116,45 @@ object Presets {
         ),
     )
 
-    val all: List<Preset> = listOf(regx, amoled, midnightGlass, artwork, sunset, neon, ocean, rose, paper, mono)
+    /*
+     * iPhone-style glass (iOS 26 "Liquid Glass" look), following Apple's material rules:
+     * - glass only on the floating layer (tab bar, mini player); content cards stay solid;
+     * - regular-strength blur (~30 dp) with a 60-80 % fill, no tint of its own, and a light rim;
+     * - colour lives in the content layer (the playing song's artwork washes the background) and
+     *   the accent (system blue) only marks the selected tab and primary actions;
+     * - tab labels always shown, a capsule behind the selected tab, a floating capsule mini player;
+     * - large continuous corners and squircle covers; system-like sans with tight tracking and no
+     *   monospaced metadata. SF Pro can't be bundled on Android, so Inter stands in for it.
+     */
+    private fun iosGlass(light: Boolean) = ThemeConfig(
+        appearance = Appearance(
+            base = if (light) BaseTheme.LIGHT else BaseTheme.CUSTOM,
+            customBackground = "#000000",
+            accent = if (light) "#007AFF" else "#0A84FF",
+            dynamicColors = true,
+            gradientSource = GradientSource.ARTWORK, gradientStrength = if (light) 0.5f else 0.6f,
+            cornerScale = 1.4f,
+        ),
+        glass = Glass(
+            enabled = true, intensity = 1.25f, tintStrength = 0f, borderOpacity = if (light) 0.22f else 0.16f, specular = true,
+            dimming = 0.35f, saturation = 1.4f,
+            cards = SurfaceGlass(blur = false, blurRadius = 0f, opacity = 1f),
+            navigation = SurfaceGlass(blur = true, blurRadius = 30f, opacity = if (light) 0.72f else 0.62f),
+            miniPlayer = SurfaceGlass(blur = true, blurRadius = 30f, opacity = if (light) 0.75f else 0.66f),
+        ),
+        nowPlaying = NowPlayingConfig(
+            background = NpBackground.BLURRED_ART, artShape = ArtShape.SQUIRCLE, playButton = PlayButton.CIRCLE_WHITE,
+            seek = SeekStyle.THICK, lyrics = LyricsLook(activeColor = LyricsColor.WHITE, glow = false),
+        ),
+        miniPlayer = MiniPlayerConfig(layout = MiniLayout.PILL, color = MiniColor.GLASS, progress = ProgressStyle.NONE, cornerRadius = 40, artShape = ArtShape.SQUIRCLE),
+        navigation = NavigationConfig(icons = IconStyle.ROUNDED, labels = NavLabels.ALWAYS, indicator = NavIndicator.PILL, background = NavBackground.GLASS),
+        typography = TypographyConfig(font = FontChoice.INTER, headingWeight = 700, bodyWeight = 400, scale = 1.04f, letterSpacing = -0.02f, monoMetadata = false),
+    )
+
+    val iosGlassDark = Preset("ios", "iOS Glass", "iPhone-style: frosted glass tab bar and floating player, system blue, big round corners.", iosGlass(light = false))
+    val iosGlassLight = Preset("ios-light", "iOS Glass Light", "The same iPhone-style glass in light mode.", iosGlass(light = true))
+
+    val all: List<Preset> = listOf(regx, iosGlassDark, iosGlassLight, amoled, midnightGlass, artwork, sunset, neon, ocean, rose, paper, mono)
 
     fun byId(id: String) = all.firstOrNull { it.id == id }
 }
