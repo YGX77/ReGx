@@ -43,6 +43,10 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MoreVert
@@ -410,6 +414,11 @@ data class TrackActions(
     val onGoToAlbum: ((Track) -> Unit)? = null,
     val onRemove: ((Track) -> Unit)? = null,
     val isLiked: (Track) -> Boolean,
+    /** Offline downloads: null status = not downloaded. */
+    val downloadStatus: (Track) -> com.regx.playback.Downloads.Status? = { null },
+    val canDownload: (Track) -> Boolean = { false },
+    val onDownload: (Track) -> Unit = {},
+    val onRemoveDownload: (Track) -> Unit = {},
 )
 
 /**
@@ -482,7 +491,17 @@ fun TrackRow(
             }
             Column(Modifier.weight(1f)) {
                 Text(track.title, style = ReGxType.label14, color = if (playing) c.accent else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(track.artist, style = ReGxType.body14, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    when (actions?.downloadStatus?.invoke(track)) {
+                        com.regx.playback.Downloads.Status.DONE ->
+                            Icon(Icons.Rounded.DownloadForOffline, "Downloaded", tint = c.accent, modifier = Modifier.padding(end = 4.dp).size(14.dp))
+                        com.regx.playback.Downloads.Status.DOWNLOADING, com.regx.playback.Downloads.Status.QUEUED ->
+                            CircularProgressIndicator(color = c.accent, strokeWidth = 1.5.dp, modifier = Modifier.padding(end = 6.dp).size(11.dp))
+                        else -> if (track.source == com.regx.model.Source.LOCAL)
+                            Icon(Icons.Rounded.PhoneAndroid, "On this phone", tint = c.textDim, modifier = Modifier.padding(end = 4.dp).size(14.dp))
+                    }
+                    Text(track.artist, style = ReGxType.body14, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             Text(formatDuration(track.durationMs), style = ReGxType.mono11, color = c.textDim)
             if (actions != null) Box {
@@ -503,12 +522,17 @@ fun TrackMenu(track: Track, expanded: Boolean, onDismiss: () -> Unit, actions: T
             leadingIcon = { Icon(icon, null, tint = c.textMuted) },
             onClick = { onDismiss(); act() },
         )
-        actions.onStartRadio?.let { radio -> item("Start radio", Icons.Rounded.Radio) { radio(track) } }
+        if (track.source == com.regx.model.Source.YOUTUBE) actions.onStartRadio?.let { radio -> item("Start radio", Icons.Rounded.Radio) { radio(track) } }
         item("Play next", Icons.Rounded.SkipNext) { actions.onPlayNext(track) }
         item("Add to queue", Icons.AutoMirrored.Rounded.QueueMusic) { actions.onAddToQueue(track) }
         val liked = actions.isLiked(track)
         item(if (liked) "Remove from Liked" else "Like", if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder) { actions.onToggleLike(track) }
         item("Add to playlist", Icons.AutoMirrored.Rounded.PlaylistAdd) { actions.onAddToPlaylist(track) }
+        if (actions.canDownload(track)) when (actions.downloadStatus(track)) {
+            com.regx.playback.Downloads.Status.DONE -> item("Remove download", Icons.Rounded.DownloadForOffline) { actions.onRemoveDownload(track) }
+            com.regx.playback.Downloads.Status.DOWNLOADING, com.regx.playback.Downloads.Status.QUEUED -> item("Cancel download", Icons.Rounded.Close) { actions.onRemoveDownload(track) }
+            else -> item("Download", Icons.Rounded.Download) { actions.onDownload(track) }
+        }
         actions.onGoToAlbum?.let { go -> if (track.albumId != null) item("Go to album", Icons.Rounded.Album) { go(track) } }
         actions.onRemove?.let { rm -> HorizontalDivider(color = c.border); item("Remove", Icons.Rounded.Close) { rm(track) } }
     }

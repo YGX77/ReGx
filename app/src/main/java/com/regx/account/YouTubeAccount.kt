@@ -107,7 +107,7 @@ class YouTubeAccount(
 
     /** Sends a like/unlike to YouTube (ReGx's own liked list is updated by the caller). */
     suspend fun pushLike(track: Track, liked: Boolean): Boolean {
-        if (!signedIn) return true
+        if (!signedIn || track.source != com.regx.model.Source.YOUTUBE) return true
         val id = YouTubeParsing.videoId(track.streamUri) ?: return false
         return runCatching {
             innerTube.like(id, liked)

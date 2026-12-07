@@ -25,14 +25,22 @@ class QueueStoreTest {
         assertEquals(yt(2), back.tracks[1])
     }
 
-    @Test fun dropsNonYouTubeTracksAndClampsIndex() {
+    @Test fun keepsPhoneSongsDropsArchiveAndClampsIndex() {
         val store = QueueStore(tmp.root)
-        val old = Track("local:5", Source.LOCAL, "Old", "", null, null, 0, "content://x", null)
-        store.save(QueueSnapshot(listOf(old, yt(1)), 5, -3))
+        val local = Track("local:5", Source.LOCAL, "Mine", "", null, null, 0, "content://x", null)
+        val archive = Track("archive:a/b.mp3", Source.ARCHIVE, "Old", "", null, null, 0, "https://archive.org/x", null)
+        store.save(QueueSnapshot(listOf(local, archive, yt(1)), 5, -3))
         val back = store.load()!!
-        assertEquals(listOf("yt:id1"), back.tracks.map { it.id })
-        assertEquals(0, back.index)
+        assertEquals(listOf("local:5", "yt:id1"), back.tracks.map { it.id })
+        assertEquals(Source.LOCAL, back.tracks[0].source)
+        assertEquals(1, back.index)
         assertEquals(0, back.positionMs)
+    }
+
+    @Test fun readsQueuesSavedBeforeSourceWasStored() {
+        java.io.File(tmp.root, "queue.json").writeText("""{"tracks":[{"id":"yt:a","title":"T","artist":"A","streamUri":"ytm://a"}],"index":0,"positionMs":5}""")
+        val back = QueueStore(tmp.root).load()!!
+        assertEquals(Source.YOUTUBE, back.tracks.single().source)
     }
 
     @Test fun missingOrCorruptFileGivesNull() {

@@ -91,4 +91,18 @@ class YouTubeParsingTest {
         assertFalse(NewPipeDownloader.isSkippableInAudioOnly("https://www.youtube.com/youtubei/v1/visitor_id"))
         assertFalse(NewPipeDownloader.isSkippableInAudioOnly("https://www.youtube.com/youtubei/v1/search"))
     }
+
+    @Test fun cacheKeysSeparateQualitiesAndDownloadsUseBest() {
+        assertEquals("yt:abcdEFGH123", YouTubeParsing.cacheKey("abcdEFGH123", smallest = false))
+        assertEquals("yt:abcdEFGH123:low", YouTubeParsing.cacheKey("abcdEFGH123", smallest = true))
+        assertEquals("abcdEFGH123", YouTubeParsing.idFromCacheKey("yt:abcdEFGH123"))
+        assertEquals("abcdEFGH123", YouTubeParsing.idFromCacheKey("yt:abcdEFGH123:low"))
+        assertEquals(null, YouTubeParsing.idFromCacheKey("https://example.com/a.mp3"))
+        assertEquals(null, YouTubeParsing.idFromCacheKey(null))
+    }
+
+    @Test fun recognisesVisitorIdCalls() {
+        assertTrue(NewPipeDownloader.isVisitorIdCall("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false"))
+        assertFalse(NewPipeDownloader.isVisitorIdCall("https://youtubei.googleapis.com/youtubei/v1/player"))
+    }
 }

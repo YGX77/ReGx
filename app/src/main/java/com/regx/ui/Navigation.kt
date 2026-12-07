@@ -64,8 +64,11 @@ class Navigator {
 class UiCache {
     var searchQuery by mutableStateOf("")
     var searchTab by mutableStateOf(0)
-    var libraryTab by mutableStateOf(0)
+    /** -1 everything, 0 Playlists, 1 Albums, 2 Downloads, 3 Local (on this phone). */
+    var libraryTab by mutableStateOf(-1)
     val recentSearches = mutableStateListOf<String>()
+    /** Phone music, loaded once permission is granted (null = not loaded yet). */
+    var localTracks by mutableStateOf<List<com.regx.model.Track>?>(null)
     /** Home "From YouTube Music" shelf (null = not loaded). */
     var ytShelf by mutableStateOf<List<com.regx.model.Track>?>(null)
 }

@@ -14,9 +14,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheKeyFactory
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -34,9 +34,11 @@ import com.regx.source.youtube.YouTubeParsing
  * Background playback: ExoPlayer inside a MediaSessionService, so playback keeps going with the
  * screen off and the system shows the media notification / lock-screen controls.
  *
- * Data path for a track ("ytm://<videoId>"): [YouTubeResolver] turns it into the real googlevideo
- * URL at open time → [CacheDataSource] (key "yt:<id>", so cached audio survives URL expiry) →
- * [YouTubeDataSource]. [Prefetcher] warms the next tracks. [PlaybackTimer] records the timings.
+ * Data path for a track ("ytm://<videoId>"): downloads ([Downloads.cache], read-only) → streaming
+ * [CacheDataSource] (key "yt:<id>", so cached audio survives URL expiry) → [YouTubeDataSource],
+ * which resolves the real googlevideo URL only if neither cache has the bytes. Phone files
+ * (content://) go straight to the platform data source. [Prefetcher] warms the next tracks.
+ * [PlaybackTimer] records the timings.
  */
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
@@ -46,16 +48,31 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         val container = (application as ReGxApp).container
         val ytClient = okhttp3.OkHttpClient.Builder().connectionPool(container.http.connectionPool).build()
+        // Streaming cache: key by quality ("yt:<id>" or "yt:<id>:low"), computed from the id so it
+        // never depends on a URL that expires.
+        val streamKeys = CacheKeyFactory { spec ->
+            if (spec.uri.scheme == YouTubeParsing.SCHEME) container.youtube.cacheKey(spec.uri.host ?: "") else spec.key ?: spec.uri.toString()
+        }
         fun ytCache(reportTimings: Boolean) = CacheDataSource.Factory()
             .setCache(container.mediaCache)
+            .setCacheKeyFactory(streamKeys)
             .setUpstreamDataSourceFactory(YouTubeDataSource.Factory(ytClient, { container.youtube }, reportTimings))
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-        val youtube = ResolvingDataSource.Factory(ytCache(reportTimings = true), YouTubeResolver { container.youtube })
+        // Downloads first (read-only), then the streaming cache, then YouTube.
+        val youtube = CacheDataSource.Factory()
+            .setCache(container.downloads.cache)
+            .setCacheKeyFactory(container.downloads.cacheKeys)
+            .setCacheWriteDataSinkFactory(null)
+            .setUpstreamDataSourceFactory(ytCache(reportTimings = true))
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         val other = DefaultDataSource.Factory(this, OkHttpDataSource.Factory(container.http))
 
-        // Audio-only streams are small: start as soon as ~1 s is buffered (default 2.5 s).
+        // Audio-only streams are small: start as soon as ~1 s is buffered (default 2.5 s), and read
+        // up to 5 minutes ahead (~6 MB at 160 kbps). The player reads the rest of the current song
+        // early and then starts buffering the next queue item before this one ends, so songs run
+        // into each other without a pause.
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(15_000, 50_000, 1_000, 2_000)
+            .setBufferDurationsMs(30_000, 300_000, 1_000, 2_000)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
         val mediaSources = DefaultMediaSourceFactory(RoutingDataSource.Factory(youtube, other))
@@ -73,7 +90,7 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         player.addListener(TimingListener(player))
-        prefetcher = Prefetcher(player, { container.youtube }, ytCache(reportTimings = false)).also(player::addListener)
+        prefetcher = Prefetcher(player, { container.youtube }, ytCache(reportTimings = false), container.downloads).also(player::addListener)
 
         val open = PendingIntent.getActivity(
             this, 0,
@@ -130,7 +147,7 @@ class PlaybackService : MediaSessionService() {
     }
 }
 
-/** Sends ytm:// to [youtube]; anything else (only possible for very old saved items) to [other]. */
+/** Sends ytm:// to [youtube]; anything else (phone files) to [other]. */
 private class RoutingDataSource(private val youtube: DataSource, private val other: DataSource) : DataSource {
     private var active: DataSource? = null
 

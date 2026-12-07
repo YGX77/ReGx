@@ -16,9 +16,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
 /**
- * Makes skips near-instant: once the current song is playing, resolves the next two queue items
- * (their URLs land in [YouTubeMusic]'s memory cache) and downloads the first [HEAD_BYTES] of the
- * very next one into the media cache under the same "yt:<id>" key the player uses.
+ * Makes song changes seamless: once the current song is playing, resolves the next two queue items
+ * (their URLs land in [YouTubeMusic]'s memory cache) and downloads the very next one into the media
+ * cache under the same key the player uses — the whole song on Best quality, the first
+ * [HEAD_BYTES] on Data saver. Downloaded songs are skipped.
  *
  * Runs on one low-priority background thread; anything in flight is cancelled when the queue or
  * the current item changes. Player access happens on the main thread only.
@@ -28,6 +29,7 @@ class Prefetcher(
     private val player: Player,
     private val youtube: () -> YouTubeMusic,
     private val cache: CacheDataSource.Factory,
+    private val downloads: Downloads,
 ) : Player.Listener {
     private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "regx-prefetch").apply { priority = Thread.MIN_PRIORITY; isDaemon = true } }
     private var task: Future<*>? = null
@@ -49,8 +51,12 @@ class Prefetcher(
             try {
                 ids.forEachIndexed { i, id ->
                     if (Thread.currentThread().isInterrupted) return@submit
-                    val r = youtube().resolve(id)
-                    if (i == 0) cacheHead(id, r.url)
+                    // Downloaded songs already start instantly, offline.
+                    if (downloads.cache.isCached(YouTubeParsing.cacheKey(id, smallest = false), 0, HEAD_BYTES)) return@forEachIndexed
+                    youtube().resolve(id)
+                    // The very next song: the whole file on Best (a 4-minute song is ~4-5 MB), so
+                    // the switch is seamless even if the connection drops; just the start on Data saver.
+                    if (i == 0) cacheNext(id, whole = !youtube().preferSmallest)
                 }
             } catch (e: Exception) {
                 if (e !is InterruptedException && e !is java.io.InterruptedIOException) Log.d("ReGxPerf", "prefetch skipped: ${e.message}")
@@ -58,8 +64,10 @@ class Prefetcher(
         }
     }
 
-    private fun cacheHead(id: String, url: String) {
-        val spec = DataSpec.Builder().setUri(url).setKey("yt:$id").setPosition(0).setLength(HEAD_BYTES).build()
+    private fun cacheNext(id: String, whole: Boolean) {
+        // The URL was just resolved, so the data source finds it in memory.
+        val spec = DataSpec.Builder().setUri("${YouTubeParsing.SCHEME}://$id").setPosition(0)
+            .setLength(if (whole) C.LENGTH_UNSET.toLong() else HEAD_BYTES).build()
         val w = CacheWriter(cache.createDataSourceForDownloading(), spec, null, null)
         writer = w
         try { w.cache() } finally { if (writer === w) writer = null }

@@ -48,6 +48,8 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -322,13 +324,29 @@ private fun TopRow(track: Track, state: PlayerState, container: AppContainer, ac
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Close player", tint = White, modifier = Modifier.size(30.dp)) }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            MonoLabel(if (track.album != null) "Playing from" else "Now playing", color = White.copy(alpha = 0.65f))
+            val offline = actions.downloadStatus(track) == com.regx.playback.Downloads.Status.DONE
+            MonoLabel(
+                when { track.source == com.regx.model.Source.LOCAL -> "Playing from your phone"; offline -> "Playing offline"; track.album != null -> "Playing from"; else -> "Now playing" },
+                color = White.copy(alpha = 0.65f),
+            )
             Text(track.album ?: "Your queue", style = ReGxType.label13, color = White, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreHoriz, "More", tint = White) }
             DropdownMenu(menu, { menu = false }, shape = ReGxShapes.md, containerColor = c.surfaceStrong) {
-                DropdownMenuItem({ Text("Start radio", style = ReGxType.label14, color = c.text) }, { menu = false; container.player.startRadio(track) }, leadingIcon = { Icon(Icons.Rounded.Radio, null, tint = c.textMuted) })
+                if (track.source == com.regx.model.Source.YOUTUBE) DropdownMenuItem({ Text("Start radio", style = ReGxType.label14, color = c.text) }, { menu = false; container.player.startRadio(track) }, leadingIcon = { Icon(Icons.Rounded.Radio, null, tint = c.textMuted) })
+                if (actions.canDownload(track)) {
+                    val st = actions.downloadStatus(track)
+                    val (label, icon) = when (st) {
+                        com.regx.playback.Downloads.Status.DONE -> "Remove download" to Icons.Rounded.DownloadForOffline
+                        com.regx.playback.Downloads.Status.DOWNLOADING, com.regx.playback.Downloads.Status.QUEUED -> "Cancel download" to Icons.Rounded.Close
+                        else -> "Download" to Icons.Rounded.Download
+                    }
+                    DropdownMenuItem({ Text(label, style = ReGxType.label14, color = c.text) }, {
+                        menu = false
+                        if (st == null || st == com.regx.playback.Downloads.Status.FAILED) actions.onDownload(track) else actions.onRemoveDownload(track)
+                    }, leadingIcon = { Icon(icon, null, tint = c.textMuted) })
+                }
                 DropdownMenuItem({ Text("Add to playlist", style = ReGxType.label14, color = c.text) }, { menu = false; onAddToPlaylist(track) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null, tint = c.textMuted) })
                 if (track.albumId != null) DropdownMenuItem({ Text("Go to album", style = ReGxType.label14, color = c.text) }, { menu = false; actions.onGoToAlbum?.invoke(track) }, leadingIcon = { Icon(Icons.Rounded.Album, null, tint = c.textMuted) })
                 HorizontalDivider(color = c.border)
@@ -573,11 +591,23 @@ private fun BottomRow(state: PlayerState, cfg: ThemeConfig, showLyrics: Boolean,
             Icon(Icons.Rounded.Lyrics, "Lyrics", tint = White.copy(alpha = if (showLyrics && lyricsAvailable) 1f else 0.45f))
         } else Spacer(Modifier.size(48.dp))
         Spacer(Modifier.weight(1f))
-        if (state.radioLoading) MonoLabel("Finding similar songs…", color = White.copy(alpha = 0.6f))
-        else if (state.sleepAtMs != null) {
-            Icon(Icons.Rounded.Bedtime, null, tint = White.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(state.sleepAtMs)), style = ReGxType.mono11, color = White.copy(alpha = 0.6f))
+        val next = if (state.shuffle || state.repeat == Repeat.ONE) null else state.queue.getOrNull(state.index + 1)
+        when {
+            state.radioLoading -> MonoLabel("Finding similar songs…", color = White.copy(alpha = 0.6f))
+            state.sleepAtMs != null -> {
+                Icon(Icons.Rounded.Bedtime, null, tint = White.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(state.sleepAtMs)), style = ReGxType.mono11, color = White.copy(alpha = 0.6f))
+            }
+            // Up next, tappable: opens the queue.
+            next != null -> Row(
+                Modifier.weight(6f).clip(ReGxShapes.full).clickable(onClick = onQueue).padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+            ) {
+                MonoLabel("NEXT", color = White.copy(alpha = 0.5f))
+                Spacer(Modifier.width(8.dp))
+                Text("${next.title} · ${next.artist}", style = ReGxType.label13, color = White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", tint = White.copy(alpha = 0.8f)) }

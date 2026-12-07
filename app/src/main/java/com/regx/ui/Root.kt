@@ -95,13 +95,15 @@ private fun RootContent(container: AppContainer, nav: Navigator, cache: UiCache,
     val scope = rememberCoroutineScope()
     val player by container.player.state.collectAsStateWithLifecycle()
     val liked by container.library.likedIds.collectAsState(emptySet())
+    val downloads by container.downloads.items.collectAsState()
+    val downloadStatus = downloads.mapValues { it.value.status }
     var addToPlaylist by remember { mutableStateOf<List<Track>?>(null) }
     val toast = remember { makeToast(context) }
     val contentHaze = remember { HazeState() }
     val backgroundHaze = remember { HazeState() }
     val saveable = rememberSaveableStateHolder()
 
-    val actions = remember(liked) {
+    val actions = remember(liked, downloadStatus) {
         TrackActions(
             onPlayNext = { container.player.playNext(it); toast("Playing next") },
             onAddToQueue = { container.player.addToQueue(it); toast("Added to queue") },
@@ -110,6 +112,10 @@ private fun RootContent(container: AppContainer, nav: Navigator, cache: UiCache,
             onStartRadio = { container.player.startRadio(it); toast("Starting radio") },
             onGoToAlbum = { t -> t.albumId?.let { nav.playerOpen = false; nav.push(Screen.AlbumPage(t.source, it, t.album)) } },
             isLiked = { it.id in liked },
+            downloadStatus = { downloadStatus[it.id] },
+            canDownload = container.downloads::canDownload,
+            onDownload = { container.downloads.download(listOf(it)); toast("Downloading") },
+            onRemoveDownload = { container.downloads.remove(it); toast("Download removed") },
         )
     }
 
@@ -126,7 +132,7 @@ private fun RootContent(container: AppContainer, nav: Navigator, cache: UiCache,
     val miniHeight = if (player.current == null) 0.dp
     else (if (m.layout == MiniLayout.PILL) minOf(m.height, 58) else m.height).dp + (if (m.layout == MiniLayout.BAR) 0.dp else 8.dp)
     val bottomPad = navInset + cfg.navigation.height.dp + miniHeight + 16.dp
-    val env = ScreenEnv(container, nav, cache, actions, player, liked, PaddingValues(top = topInset, bottom = bottomPad), toast)
+    val env = ScreenEnv(container, nav, cache, actions, player, liked, downloads, PaddingValues(top = topInset, bottom = bottomPad), toast)
 
     SharedTransitionLayout(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(c.bg)) {

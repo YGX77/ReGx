@@ -18,6 +18,8 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
  * both being empty (nanojson lookups are null-safe and the web-metadata step catches its own
  * errors). Measured from the PC: resolve time drops from ~1.3 s to the player call alone.
  * Callers fall back to a full extraction if the audio-only attempt fails.
+ *
+ * Visitor IDs are reused for an hour (see [visitorCache]).
  */
 class NewPipeDownloader(private val client: OkHttpClient) : Downloader() {
 
@@ -26,7 +28,10 @@ class NewPipeDownloader(private val client: OkHttpClient) : Downloader() {
         if (audioOnly.get() == true && isSkippableInAudioOnly(url)) {
             return Response(200, "OK (skipped by ReGx)", mapOf("Content-Type" to listOf("application/json")), STUB_JSON, url)
         }
-        val body = request.dataToSend()?.toRequestBody()
+        val data = request.dataToSend()
+        val visitorKey = if (isVisitorIdCall(url)) url + "\n" + (data?.let { String(it) } ?: "") else null
+        if (visitorKey != null) visitorCache[visitorKey]?.takeIf { System.currentTimeMillis() - it.at < VISITOR_TTL_MS }?.let { return it.response }
+        val body = data?.toRequestBody()
         val builder = okhttp3.Request.Builder()
             .method(request.httpMethod(), body)
             .url(url)
@@ -38,11 +43,26 @@ class NewPipeDownloader(private val client: OkHttpClient) : Downloader() {
         client.newCall(builder.build()).execute().use { resp ->
             if (resp.code == 429) throw ReCaptchaException("YouTube asked for a captcha", url)
             val text = resp.body.string()
-            return Response(resp.code, resp.message, resp.headers.toMultimap(), text, resp.request.url.toString())
+            val out = Response(resp.code, resp.message, resp.headers.toMultimap(), text, resp.request.url.toString())
+            if (visitorKey != null && resp.isSuccessful) visitorCache[visitorKey] = Timed(out, System.currentTimeMillis())
+            return out
         }
     }
 
+    private class Timed(val response: Response, val at: Long)
+
     companion object {
+        /**
+         * NewPipe asks YouTube for a fresh visitor ID twice per song (~55 ms each, before the
+         * player call). Apps reuse one for a whole session, so ReGx answers repeats of the same
+         * request from memory for [VISITOR_TTL_MS]; [warmUp] fetches one at launch.
+         */
+        private val visitorCache = java.util.concurrent.ConcurrentHashMap<String, Timed>()
+        private const val VISITOR_TTL_MS = 60 * 60_000L
+
+        fun isVisitorIdCall(url: String): Boolean =
+            url.substringAfter("://").substringAfter('/', "").substringBefore('?') == "youtubei/v1/visitor_id"
+
         /** Same desktop UA as NewPipe. */
         const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0"
 

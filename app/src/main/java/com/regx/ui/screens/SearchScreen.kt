@@ -99,6 +99,10 @@ fun SearchScreen() {
         }
     }
 
+    // Phone music is searched once the Local tab has been allowed (never asks from here).
+    val localAllowed = com.regx.ui.rememberAudioPermission().granted
+    LaunchedEffect(localAllowed) { if (localAllowed && cache.localTracks == null) cache.localTracks = env.container.local.tracks() }
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = env.contentPadding) {
         item { Text("Search", style = ReGxType.title, color = c.text, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 12.dp)) }
         item {
@@ -127,6 +131,19 @@ fun SearchScreen() {
 
         item { TagRow(listOf("All", "Songs", "Albums", "Playlists"), cache.searchTab, { cache.searchTab = it }, Modifier.padding(vertical = 12.dp)) }
         val tab = cache.searchTab
+        // Your downloads and the phone's own music match first (and work offline).
+        if (tab == 0 || tab == 1) {
+            val q = submitted.lowercase()
+            val mine = (env.downloads.values.filter { it.status == com.regx.playback.Downloads.Status.DONE }.map { it.track } + cache.localTracks.orEmpty())
+                .filter { t -> t.title.lowercase().contains(q) || t.artist.lowercase().contains(q) || t.album?.lowercase()?.contains(q) == true }
+                .distinctBy { it.id }
+            if (mine.isNotEmpty()) {
+                item { SectionHeader("Downloaded & on this phone") }
+                val shown = if (tab == 0) mine.take(4) else mine
+                items(shown, key = { "m" + it.id }) { t -> TrackRow(t, env.isPlaying(t), { env.play(shown, shown.indexOf(t)) }, env.actions, isPlayingNow = env.player.isPlaying) }
+                item { Spacer(Modifier.height(12.dp)) }
+            }
+        }
         val list = songs
         when {
             list == null -> item { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(26.dp)) } }

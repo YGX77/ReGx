@@ -19,8 +19,8 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * A copy of every track the library refers to (likes, playlists, history), so lists work offline.
- * Rows from alpha 1–2 (Internet Archive, phone files) stay in the table but every query filters to
- * source = 'YOUTUBE', so they never reach the UI.
+ * Internet Archive rows from alpha 1–2 stay in the table but every query leaves them out
+ * (source != 'ARCHIVE'); YouTube songs and phone files are shown.
  */
 @Entity(tableName = "tracks")
 data class TrackEntity(
@@ -86,7 +86,7 @@ interface LibraryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun like(e: LikedEntity)
     @Query("DELETE FROM liked WHERE trackId = :id") suspend fun unlike(id: String)
     @Query("SELECT trackId FROM liked") fun likedIds(): Flow<List<String>>
-    @Query("SELECT t.* FROM tracks t JOIN liked l ON l.trackId = t.id WHERE t.source = 'YOUTUBE' ORDER BY l.likedAt DESC")
+    @Query("SELECT t.* FROM tracks t JOIN liked l ON l.trackId = t.id WHERE t.source != 'ARCHIVE' ORDER BY l.likedAt DESC")
     fun likedTracks(): Flow<List<TrackEntity>>
 
     // Playlists
@@ -96,13 +96,13 @@ interface LibraryDao {
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :id") suspend fun clearPlaylist(id: Long)
     @Query(
         """SELECT p.id, p.name,
-           (SELECT COUNT(*) FROM playlist_tracks x JOIN tracks t ON t.id = x.trackId WHERE x.playlistId = p.id AND t.source = 'YOUTUBE') AS trackCount,
-           (SELECT t.artworkUri FROM playlist_tracks x JOIN tracks t ON t.id = x.trackId WHERE x.playlistId = p.id AND t.source = 'YOUTUBE' ORDER BY x.position LIMIT 1) AS artworkUri
+           (SELECT COUNT(*) FROM playlist_tracks x JOIN tracks t ON t.id = x.trackId WHERE x.playlistId = p.id AND t.source != 'ARCHIVE') AS trackCount,
+           (SELECT t.artworkUri FROM playlist_tracks x JOIN tracks t ON t.id = x.trackId WHERE x.playlistId = p.id AND t.source != 'ARCHIVE' ORDER BY x.position LIMIT 1) AS artworkUri
            FROM playlists p ORDER BY p.createdAt DESC"""
     )
     fun playlists(): Flow<List<PlaylistRow>>
     @Query("SELECT * FROM playlists WHERE id = :id") suspend fun playlist(id: Long): PlaylistEntity?
-    @Query("SELECT t.* FROM tracks t JOIN playlist_tracks pt ON pt.trackId = t.id WHERE pt.playlistId = :id AND t.source = 'YOUTUBE' ORDER BY pt.position")
+    @Query("SELECT t.* FROM tracks t JOIN playlist_tracks pt ON pt.trackId = t.id WHERE pt.playlistId = :id AND t.source != 'ARCHIVE' ORDER BY pt.position")
     fun playlistTracks(id: Long): Flow<List<TrackEntity>>
     @Query("SELECT COALESCE(MAX(position), -1) FROM playlist_tracks WHERE playlistId = :id") suspend fun lastPosition(id: Long): Int
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertPlaylistTrack(e: PlaylistTrackEntity)
@@ -115,7 +115,7 @@ interface LibraryDao {
     @Insert suspend fun insertHistory(h: HistoryEntity)
     @Query(
         """SELECT t.* FROM tracks t JOIN (SELECT trackId, MAX(playedAt) AS lastPlayed FROM history GROUP BY trackId) h
-           ON h.trackId = t.id WHERE t.source = 'YOUTUBE' ORDER BY h.lastPlayed DESC LIMIT :limit"""
+           ON h.trackId = t.id WHERE t.source != 'ARCHIVE' ORDER BY h.lastPlayed DESC LIMIT :limit"""
     )
     fun recentTracks(limit: Int): Flow<List<TrackEntity>>
     @Query("DELETE FROM history WHERE playedAt < :before") suspend fun pruneHistory(before: Long)
@@ -123,7 +123,7 @@ interface LibraryDao {
     // Saved albums
     @Upsert suspend fun saveAlbum(a: SavedAlbumEntity)
     @Query("DELETE FROM saved_albums WHERE id = :id") suspend fun unsaveAlbum(id: String)
-    @Query("SELECT * FROM saved_albums WHERE source = 'YOUTUBE' ORDER BY savedAt DESC") fun savedAlbums(): Flow<List<SavedAlbumEntity>>
+    @Query("SELECT * FROM saved_albums WHERE source != 'ARCHIVE' ORDER BY savedAt DESC") fun savedAlbums(): Flow<List<SavedAlbumEntity>>
     @Query("SELECT id FROM saved_albums") fun savedAlbumIds(): Flow<List<String>>
 
     // Lyrics cache

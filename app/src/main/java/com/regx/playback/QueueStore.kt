@@ -2,6 +2,7 @@ package com.regx.playback
 
 import com.regx.model.Source
 import com.regx.model.Track
+import com.regx.model.TrackDto
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -18,17 +19,11 @@ class QueueStore(dir: File) {
     private val json = Json { ignoreUnknownKeys = true }
 
     @Serializable
-    private data class TrackDto(
-        val id: String, val title: String, val artist: String, val album: String? = null, val albumId: String? = null,
-        val durationMs: Long = 0, val streamUri: String, val artworkUri: String? = null, val trackNumber: Int? = null,
-    )
-
-    @Serializable
     private data class Dto(val tracks: List<TrackDto>, val index: Int, val positionMs: Long)
 
     fun save(s: QueueSnapshot) {
         val dto = Dto(
-            s.tracks.filter { it.source == Source.YOUTUBE }.map { TrackDto(it.id, it.title, it.artist, it.album, it.albumId, it.durationMs, it.streamUri, it.artworkUri, it.trackNumber) },
+            s.tracks.map(TrackDto::of),
             s.index, s.positionMs,
         )
         val tmp = File(file.parentFile, "queue.json.tmp")
@@ -39,7 +34,7 @@ class QueueStore(dir: File) {
     fun load(): QueueSnapshot? = runCatching {
         if (!file.exists()) return null
         val dto = json.decodeFromString(Dto.serializer(), file.readText())
-        val tracks = dto.tracks.map { Track(it.id, Source.YOUTUBE, it.title, it.artist, it.album, it.albumId, it.durationMs, it.streamUri, it.artworkUri, it.trackNumber) }
+        val tracks = dto.tracks.map { it.toTrack() }.filter { it.source != Source.ARCHIVE }
         if (tracks.isEmpty()) null else QueueSnapshot(tracks, dto.index.coerceIn(tracks.indices), dto.positionMs.coerceAtLeast(0))
     }.getOrNull()
 

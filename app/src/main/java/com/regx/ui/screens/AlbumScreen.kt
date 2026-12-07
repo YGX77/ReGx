@@ -23,6 +23,8 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -121,6 +123,7 @@ fun CollectionPage(
                         if (saved != null) IconButton(onClick = onToggleSave) {
                             Icon(if (saved) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (saved) "Remove from library" else "Save to library", tint = if (saved) c.accent else c.textMuted, modifier = Modifier.size(28.dp))
                         }
+                        DownloadAllButton(tracks)
                         if (menu.isNotEmpty()) Box {
                             IconButton(onClick = { menuOpen = true }) { Icon(Icons.Rounded.MoreHoriz, "More", tint = c.textMuted, modifier = Modifier.size(28.dp)) }
                             DropdownMenu(menuOpen, { menuOpen = false }, shape = ReGxShapes.md, containerColor = c.surfaceStrong) {
@@ -149,6 +152,47 @@ fun CollectionPage(
             }
         }
     }
+}
+
+/**
+ * Spotify-style download toggle for a whole list: an arrow when nothing is saved, a ring while
+ * downloading, a filled accent badge when every song is on the phone (tap again to remove them).
+ */
+@Composable
+private fun DownloadAllButton(tracks: List<Track>) {
+    val env = LocalScreenEnv.current
+    val c = ReGx.colors
+    val dl = env.container.downloads
+    val wanted = tracks.filter(dl::canDownload)
+    if (wanted.isEmpty()) return
+    val states = wanted.map { env.downloads[it.id] }
+    val done = states.count { it?.status == com.regx.playback.Downloads.Status.DONE }
+    val active = states.count { it?.status == com.regx.playback.Downloads.Status.DOWNLOADING || it?.status == com.regx.playback.Downloads.Status.QUEUED }
+    var confirm by remember { mutableStateOf(false) }
+    IconButton(onClick = {
+        when {
+            done == wanted.size -> confirm = true
+            active > 0 -> env.toast("Downloading ${done + 1} of ${wanted.size}…")
+            else -> { dl.download(wanted); env.toast("Downloading ${wanted.size - done} songs") }
+        }
+    }) {
+        when {
+            done == wanted.size -> Icon(Icons.Rounded.DownloadForOffline, "Remove downloads", tint = c.accent, modifier = Modifier.size(28.dp))
+            active > 0 -> Box(contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(progress = { done / wanted.size.toFloat() }, color = c.accent, trackColor = c.border, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                Icon(Icons.Rounded.Download, null, tint = c.accent, modifier = Modifier.size(14.dp))
+            }
+            else -> Icon(Icons.Rounded.Download, "Download", tint = c.textMuted, modifier = Modifier.size(28.dp))
+        }
+    }
+    if (confirm) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirm = false },
+        containerColor = c.surfaceStrong,
+        title = { Text("Remove downloads?", style = ReGxType.label14, color = c.text) },
+        text = { Text("These ${wanted.size} songs will no longer play offline. You can download them again any time.", style = ReGxType.body14, color = c.textMuted) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirm = false; wanted.forEach(dl::remove); env.toast("Downloads removed") }) { Text("Remove", color = c.accent) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text("Cancel", color = c.textMuted) } },
+    )
 }
 
 @Composable

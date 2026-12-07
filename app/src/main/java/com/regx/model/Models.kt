@@ -1,11 +1,11 @@
 package com.regx.model
 
-/** Where a track comes from. ReGx plays YouTube Music only; LOCAL and ARCHIVE remain so rows saved by alpha 1–2 still load (they are filtered out of the library). */
+/** Where a track comes from: YouTube Music or a file on the phone. ARCHIVE remains only so rows saved by alpha 1–2 still load (they are filtered out of the library). */
 enum class Source { LOCAL, ARCHIVE, YOUTUBE }
 
-/** One playable song, from the phone or from an Internet Archive item. */
+/** One playable song, from YouTube Music or a file on the phone. */
 data class Track(
-    /** Stable id: "local:<mediaStoreId>" or "archive:<identifier>/<file>". */
+    /** Stable id: "yt:<videoId>" or "local:<mediaStoreId>". */
     val id: String,
     val source: Source,
     val title: String,

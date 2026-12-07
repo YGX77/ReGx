@@ -38,7 +38,8 @@ fun DiagnosticsScreen() {
                 Text("Playback diagnostics", style = ReGxType.title, color = c.text)
                 Text(
                     "Time from your tap (or skip) until sound. Resolve = finding the audio URL on YouTube; " +
-                        "ready = enough audio buffered. \"memory\" means the next song was already resolved in the background.",
+                        "ready = enough audio buffered. \"memory\" means the song was already resolved in the background; " +
+                            "\"from cache\" means it played from storage (played before, prefetched or downloaded) with no YouTube request.",
                     style = ReGxType.body14, color = c.textMuted,
                 )
             }

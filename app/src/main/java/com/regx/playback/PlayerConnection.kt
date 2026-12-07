@@ -66,6 +66,8 @@ class PlayerConnection(
     private val youtube: () -> YouTubeMusic,
     settings: SettingsRepository,
     private val queueStore: QueueStore,
+    /** Downloaded songs need no stream URL. */
+    private val isDownloaded: (Track) -> Boolean = { false },
 ) {
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
@@ -134,6 +136,8 @@ class PlayerConnection(
         c.setMediaItems(snap.tracks.map { it.toMediaItem() }, snap.index, snap.positionMs)
         c.playWhenReady = false
         queueCache = snap.tracks
+        // Have the restored song's stream ready before Play is pressed (also warms up YouTube).
+        snap.tracks.getOrNull(snap.index)?.let(::resolveAhead)
     }
 
     private fun persist(p: Player) {
@@ -187,6 +191,11 @@ class PlayerConnection(
         }
     }
 
+    private fun resolveAhead(t: Track) {
+        if (t.source != com.regx.model.Source.YOUTUBE || isDownloaded(t)) return
+        YouTubeParsing.videoId(t.streamUri)?.let { youtube().resolveAhead(it) }
+    }
+
     private fun with(block: (MediaController) -> Unit) {
         scope.launch { block(ready.await()) }
     }
@@ -195,6 +204,8 @@ class PlayerConnection(
         if (tracks.isEmpty()) return
         val start = if (shuffle && startIndex == 0) tracks.indices.random() else startIndex.coerceIn(tracks.indices)
         PlaybackTimer.request("tap")
+        // Start finding the stream now, in parallel with handing the queue to the service.
+        resolveAhead(tracks[start])
         // Show it right away; the service catches up.
         queueCache = tracks
         extendedFor = null
@@ -233,11 +244,17 @@ class PlayerConnection(
             c.play()
         }
     }
-    fun next() { PlaybackTimer.request("skip"); with { it.seekToNextMediaItem() } }
+    fun next() {
+        PlaybackTimer.request("skip")
+        val s = _state.value
+        if (!s.shuffle) s.queue.getOrNull(s.index + 1)?.let(::resolveAhead)
+        with { it.seekToNextMediaItem() }
+    }
     fun previous() { PlaybackTimer.request("skip"); with { it.seekToPrevious() } }
     fun seekTo(ms: Long) = with { c -> c.seekTo(ms); _state.update { s -> s.copy(positionMs = ms, positionAt = SystemClock.elapsedRealtime()) } }
     fun skipTo(index: Int) {
         PlaybackTimer.request("skip")
+        _state.value.queue.getOrNull(index)?.let(::resolveAhead)
         with { c -> if (index in 0 until c.mediaItemCount) { c.seekToDefaultPosition(index); c.play() } }
     }
     fun removeAt(index: Int) = with { c -> if (index in 0 until c.mediaItemCount) c.removeMediaItem(index) }

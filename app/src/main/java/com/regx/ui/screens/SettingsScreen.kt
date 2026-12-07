@@ -14,6 +14,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -64,6 +66,9 @@ fun SettingsScreen() {
             scope.launch { repo.setAudioQuality(if (it == 0) AudioQuality.BEST else AudioQuality.DATA_SAVER) }
         })
         Hint("Best picks the highest bitrate YouTube offers (usually Opus 160 kbps). Data saver picks the smallest stream.")
+
+        Section("Downloads")
+        DownloadsRow()
 
         Section("Playback")
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -175,6 +180,30 @@ private fun AccountRow() {
         text = { Text("ReGx forgets your session and your YouTube playlists and home. Liked songs already in ReGx stay.", style = ReGxType.body14, color = c.textMuted) },
         confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmSignOut = false; account.signOut(); env.toast("Signed out") }) { Text("Sign out", color = c.accent, style = ReGxType.label14) } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmSignOut = false }) { Text("Cancel", color = c.textMuted, style = ReGxType.label14) } },
+    )
+}
+
+@Composable
+private fun DownloadsRow() {
+    val env = LocalScreenEnv.current
+    val c = ReGx.colors
+    val done = env.downloads.values.filter { it.status == com.regx.playback.Downloads.Status.DONE }
+    var confirm by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (done.isEmpty()) "No songs downloaded" else "${done.size} songs · ${"%.0f".format(done.sumOf { it.bytes } / 1048576.0)} MB",
+            style = ReGxType.label14, color = c.text, modifier = Modifier.weight(1f),
+        )
+        if (env.downloads.isNotEmpty()) com.regx.ui.components.TintButton("Remove all") { confirm = true }
+    }
+    Hint("Downloaded songs are saved inside ReGx at the best quality and play with no connection. They stay until you remove them.")
+    if (confirm) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirm = false },
+        containerColor = c.surfaceStrong,
+        title = { Text("Remove all downloads?", style = ReGxType.label14, color = c.text) },
+        text = { Text("Every downloaded song will be deleted from this phone. Your likes and playlists are not affected.", style = ReGxType.body14, color = c.textMuted) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirm = false; env.container.downloads.removeAll(); env.toast("Downloads removed") }) { Text("Remove all", color = c.accent) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text("Cancel", color = c.textMuted) } },
     )
 }
 

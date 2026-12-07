@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -104,11 +106,13 @@ fun HomeScreen() {
         CardLayout.COMPACT -> (cfg.artworkSize * 0.75f).dp
         else -> cfg.artworkSize.dp
     }
+    val online = com.regx.ui.rememberOnline()
     val isNew = recent.isEmpty() && playlists.isEmpty() && saved.isEmpty() && env.likedIds.isEmpty()
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = env.contentPadding, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { HomeHeader() }
-        if (isNew) item { Welcome() }
+        if (!online) item("offline") { OfflineCard() }
+        else if (isNew) item { Welcome() }
 
         cfg.visibleSections.forEach { section ->
             when (section) {
@@ -212,6 +216,32 @@ private fun HomeHeader() {
     }
 }
 
+/** No connection: point at what still plays (downloads and phone music). */
+@Composable
+private fun OfflineCard() {
+    val env = LocalScreenEnv.current
+    val c = ReGx.colors
+    val downloaded = env.downloads.values.filter { it.status == com.regx.playback.Downloads.Status.DONE }.map { it.track }
+    Column(
+        Modifier.padding(16.dp).fillMaxWidth().clip(ReGxShapes.lg).background(c.surface).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Rounded.CloudOff, null, tint = c.accent, modifier = Modifier.size(20.dp))
+            Text("You're offline", style = ReGxType.heading, color = c.text)
+        }
+        Text(
+            if (downloaded.isNotEmpty()) "Your ${downloaded.size} downloaded songs and the music on this phone still play."
+            else "Downloaded songs and the music on this phone play without a connection.",
+            style = ReGxType.body14, color = c.textMuted,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (downloaded.isNotEmpty()) TintButton("Play downloads") { env.play(downloaded, 0, shuffle = true) }
+            TintButton("Phone music") { env.cache.libraryTab = 3; env.nav.select(Tab.LIBRARY) }
+        }
+    }
+}
+
 @Composable
 private fun Welcome() {
     val env = LocalScreenEnv.current
@@ -239,6 +269,7 @@ private fun buildShortcuts(
     count: Int,
 ): List<Shortcut> = buildList {
     add(Shortcut("liked", "Liked songs", null, solid = true, icon = Icons.Rounded.Favorite) { env.nav.push(Screen.Liked) })
+    if (env.downloads.isNotEmpty()) add(Shortcut("downloads", "Downloads", null, solid = true, icon = Icons.Rounded.DownloadForOffline) { env.cache.libraryTab = 2; env.nav.select(Tab.LIBRARY) })
     playlists.take(2).forEach { p -> add(Shortcut("p${p.id}", p.name, p.artworkUri) { env.nav.push(Screen.PlaylistPage(p.id)) }) }
     saved.take(2).forEach { a -> add(Shortcut("a${a.id}", a.title, a.artworkUri) { env.nav.openAlbum(a) }) }
     recent.filter { it.albumId != null }.distinctBy { it.albumId }.forEach { t ->

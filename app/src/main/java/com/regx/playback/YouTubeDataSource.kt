@@ -23,7 +23,10 @@ import java.io.InputStream
  * "range" query parameters instead of a Range header, and the User-Agent matching the client the
  * URL was issued for. On 403 (expired URL) it re-resolves the video once and retries.
  *
- * Expects DataSpecs already resolved from "ytm://<id>" (see [YouTubeResolver]), with key "yt:<id>".
+ * Takes "ytm://<id>" and resolves the real URL itself, only when bytes are actually needed: sits
+ * behind the media cache and the downloads, so songs played before, prefetched or downloaded start
+ * without any YouTube request (and work offline). The cache key ("yt:<id>" or "yt:<id>:low", see
+ * [YouTubeParsing.cacheKey]) says which quality to fetch.
  */
 @OptIn(UnstableApi::class)
 class YouTubeDataSource(
@@ -42,14 +45,19 @@ class YouTubeDataSource(
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
         transferInitializing(dataSpec)
-        var resp = request(dataSpec.uri.toString(), dataSpec)
-        if (resp.code == 403) {
-            val id = dataSpec.key?.removePrefix("yt:")
-            if (id != null) {
-                resp.close()
-                youtube().invalidate(id)
-                resp = request(youtube().resolveAudioUrl(id, forceRefresh = true), dataSpec)
-            }
+        val id = if (dataSpec.uri.scheme == YouTubeParsing.SCHEME) dataSpec.uri.host else YouTubeParsing.idFromCacheKey(dataSpec.key)
+        val smallest = dataSpec.key?.endsWith(":low") ?: youtube().preferSmallest
+        val url = if (dataSpec.uri.scheme == YouTubeParsing.SCHEME) {
+            if (id == null) throw java.io.IOException("Bad YouTube id")
+            val r = youtube().resolve(id, smallest = smallest)
+            if (reportTimings) PlaybackTimer.resolved(id, r.millis, r.how.name.lowercase(), r.bitrate, r.mime)
+            r.url
+        } else dataSpec.uri.toString()
+        var resp = request(url, dataSpec)
+        if (resp.code == 403 && id != null) {
+            resp.close()
+            youtube().invalidate(id)
+            resp = request(youtube().resolveAudioUrl(id, forceRefresh = true, smallest = smallest), dataSpec)
         }
         if (!resp.isSuccessful) {
             val code = resp.code
@@ -59,7 +67,7 @@ class YouTubeDataSource(
             throw HttpDataSource.InvalidResponseCodeException(code, message, null, headers, dataSpec, ByteArray(0))
         }
         response = resp
-        if (reportTimings) dataSpec.key?.removePrefix("yt:")?.let(PlaybackTimer::firstByte)
+        if (reportTimings && id != null) PlaybackTimer.firstByte(id)
         stream = resp.body.byteStream()
         val contentLength = resp.body.contentLength()
         bytesRemaining = when {
@@ -119,17 +127,5 @@ class YouTubeDataSource(
 
     companion object {
         private val POST_BODY = byteArrayOf(0x78, 0)
-    }
-}
-
-/** Turns "ytm://<videoId>" into the real audio URL just before playback, keyed for the cache. */
-@OptIn(UnstableApi::class)
-class YouTubeResolver(private val youtube: () -> YouTubeMusic) : androidx.media3.datasource.ResolvingDataSource.Resolver {
-    override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
-        if (dataSpec.uri.scheme != YouTubeParsing.SCHEME) return dataSpec
-        val id = dataSpec.uri.host ?: throw java.io.IOException("Bad YouTube id")
-        val r = youtube().resolve(id)
-        PlaybackTimer.resolved(id, r.millis, r.how.name.lowercase(), r.bitrate, r.mime)
-        return dataSpec.buildUpon().setUri(r.url).setKey("yt:$id").build()
     }
 }

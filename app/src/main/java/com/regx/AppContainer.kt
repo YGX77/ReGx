@@ -38,10 +38,18 @@ class AppContainer(val app: Application) {
         .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", "ReGx/${BuildConfig.VERSION_NAME} (Android)").build()) }
         .build()
 
+    private val mediaDatabase by lazy { StandaloneDatabaseProvider(app) }
+
     /** 512 MB LRU cache for streamed audio (keyed by video id, so it outlives YouTube's expiring URLs). */
     val mediaCache: SimpleCache by lazy {
-        SimpleCache(File(app.cacheDir, "media"), LeastRecentlyUsedCacheEvictor(512L * 1024 * 1024), StandaloneDatabaseProvider(app))
+        SimpleCache(File(app.cacheDir, "media"), LeastRecentlyUsedCacheEvictor(512L * 1024 * 1024), mediaDatabase)
     }
+
+    /** Songs saved for offline listening. */
+    val downloads by lazy { com.regx.playback.Downloads(app, mediaDatabase, http, { youtube }, appScope) }
+
+    /** Music files on the phone. */
+    val local = com.regx.source.local.LocalSource(app)
 
     val db = ReGxDatabase.build(app)
     val settings = SettingsRepository(app)
@@ -49,7 +57,7 @@ class AppContainer(val app: Application) {
     val youtube by lazy { com.regx.source.youtube.YouTubeMusic(http) }
     val lrclib = LrcLibApi(http)
     val library = LibraryRepository(db, lrclib)
-    val player = PlayerConnection(app, appScope, library, { youtube }, settings, QueueStore(app.filesDir))
+    val player = PlayerConnection(app, appScope, library, { youtube }, settings, QueueStore(app.filesDir)) { downloads.isDownloaded(it) }
     /** The active look and saved themes (read before the first frame). */
     val customization = com.regx.customization.CustomizationRepository(app, appScope).also { it.loadBlocking() }
     /** Home recommendations (quick picks, trending), cached on disk. */
@@ -65,6 +73,7 @@ class AppContainer(val app: Application) {
      */
     suspend fun collection(id: String): com.regx.model.AlbumDetail {
         val yt = com.regx.source.youtube.YouTubeParsing
+        if (id.startsWith("local:")) return local.album(id)
         if (id.startsWith("browse:")) return account.innerTube.playlist(id.removePrefix("browse:"))
         val listId = yt.playlistId(id)
         if (listId != null && account.signedIn) {
@@ -75,7 +84,7 @@ class AppContainer(val app: Application) {
         }
     }
 
-    /** Like/unlike in ReGx, and on YouTube Music when signed in. */
+    /** Like/unlike in ReGx, and on YouTube Music when signed in (YouTube songs only). */
     fun setLiked(track: com.regx.model.Track, liked: Boolean, onSyncFailed: () -> Unit = {}) {
         appScope.launch {
             library.setLiked(track, liked)
@@ -90,5 +99,6 @@ class AppContainer(val app: Application) {
         appScope.launch { settings.settings.map { it.audioQuality }.distinctUntilChanged().collect { youtube.preferSmallest = it == AudioQuality.DATA_SAVER } }
         // Pull library, home and likes from YouTube Music (no-op when signed out or synced recently).
         account.sync()
+        downloads.init()
     }
 }

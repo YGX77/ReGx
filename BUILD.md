@@ -46,5 +46,6 @@ connect the phone, then run:
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r app\build\outputs\apk\release\app-release.apk
 ```
 
-ReGx needs no storage permission: it plays YouTube Music only. On Xiaomi phones, turn off battery
+ReGx asks for permission to read audio files only when you open Library › Local. Downloads are kept in
+the app's own storage and need no permission. On Xiaomi phones, turn off battery
 optimisation for ReGx (Settings › Reliability in the app has a shortcut) so background playback isn't stopped.

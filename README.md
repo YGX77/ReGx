@@ -1,13 +1,13 @@
 # ReGx
 
-A native Android **YouTube Music** player with a lyrics-first player, a Spotify-style look with its own
+A native Android **YouTube Music** player (plus the music files on your phone) with a lyrics-first player, a Spotify-style look with its own
 personality, and a **Customization Studio** where almost every visual detail can be changed.
 
 Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQTgQaylxCCQ5u) (the first design; the app has since moved on).
 
 ## Features
 
-- **YouTube Music only:**
+- **YouTube Music:**
   - Search songs, albums and playlists, plus Browse-all genre pages.
   - Home: shortcuts, recently played, Quick picks (the radio of your last song), "ReGx Mix" cards, trending, your playlists and saved albums.
   - Built on [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) and YouTube Music's own web API.
@@ -15,9 +15,15 @@ Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQT
   - Your playlists and albums appear in Library, your personal shelves in Home ("From your YouTube Music"), and private playlists open.
   - Liked songs sync both ways; songs can be added to your YouTube playlists.
   - You sign in on Google's own page; the session is kept on the phone, encrypted with an Android Keystore key, and only sent to music.youtube.com. Playback stays anonymous.
+- **Downloads for offline listening:**
+  - Download a song from its ⋮ menu, or a whole album or playlist with the arrow on its page.
+  - Saved inside ReGx at the best quality, kept until you remove them, and played with no connection. Library › Downloads lists them; Settings › Downloads shows the space used.
+- **Music on your phone:** Library › Local plays the audio files stored on the phone (asks for permission the first time), and search finds them alongside your downloads.
 - **Fast playback:**
-  - Streams resolve in about 0.25–0.4 s instead of about 1.3 s, because the metadata calls NewPipe makes aren't needed for audio.
-  - The next two songs are resolved, and the first 512 KB of the next one cached, while the current song plays.
+  - Streams resolve in about 0.1 s (about 0.35 s for the first song after launch): the metadata calls NewPipe makes aren't needed for audio, and YouTube's visitor ID is reused instead of fetched twice per song.
+  - Resolving starts the moment you tap, in parallel with handing the queue to the player.
+  - Songs already cached, prefetched or downloaded start straight from storage, with no YouTube request at all.
+  - Seamless song changes: while a song plays, the next two are resolved and the whole next song is downloaded in the background (just its first 512 KB on Data saver), and the player buffers up to 5 minutes ahead, so it starts loading the next song before the current one ends.
   - A 512 MB audio cache, start after 1 s of buffer, and per-play timings in Settings › Playback diagnostics.
 - **Reliable:**
   - Background playback through a Media3 `MediaSessionService`.
@@ -36,7 +42,7 @@ Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQT
   - **Now Playing**, **Navigation** (reorder, hide, icons, labels, indicators), **Animations** (intensity, speed, each animation on or off) and **Typography** (6 fonts, size, weight, letter spacing).
   - **Themes:** 8 presets, saved themes, export/import as JSON files or pasted text, reset per section or everything.
   - **Performance mode:** turns off blur and motion.
-- **Library:** liked songs, playlists, saved albums and history. Swipe a song to play it next, long-press or use ⋮ for more.
+- **Library:** liked songs, playlists, saved albums, downloads, phone music and history. Swipe a song to play it next, long-press or use ⋮ for more.
 
 ## Code map
 
@@ -47,7 +53,8 @@ Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQT
 | `lyrics` | `LrcLibApi` and `LrcParser` (LRC and enhanced LRC, active line, word timing) |
 | `customization` | `ThemeConfig` (every Studio setting, versioned JSON), presets, `CustomizationRepository` |
 | `data` | Room database (`ReGxDatabase`), `LibraryRepository`, DataStore `SettingsRepository` |
-| `playback` | `PlaybackService` (ExoPlayer + MediaSession + cache), `YouTubeDataSource` (fetches YouTube streams the way NewPipe's player does) and `PlayerConnection` (the MediaController exposed as a `StateFlow`) |
+| `source/local` | `LocalSource` (music files on the phone, from MediaStore) |
+| `playback` | `PlaybackService` (ExoPlayer + MediaSession; downloads → audio cache → YouTube), `YouTubeDataSource` (resolves and fetches YouTube streams the way NewPipe's player does), `Downloads` (Media3 DownloadManager and its service) and `PlayerConnection` (the MediaController exposed as a `StateFlow`) |
 | `ui` | Compose screens, components, theme tokens matching the Figma variables, and a small per-tab navigator |
 
 See [BUILD.md](BUILD.md) to build and install.

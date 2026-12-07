@@ -37,9 +37,8 @@ import java.util.concurrent.ConcurrentHashMap
 class YouTubeMusic(client: OkHttpClient, locale: Locale = Locale.getDefault()) {
     private val service = ServiceList.YouTube
 
-    /** Which stream [resolve] picks. Changing it drops cached URLs. */
+    /** Which stream [resolve] picks for playback (downloads always take the best). */
     @Volatile var preferSmallest: Boolean = false
-        set(value) { if (field != value) { field = value; resolved.clear() } }
 
     init {
         // A client without ReGx's User-Agent interceptor (shares the connection pool).
@@ -129,33 +128,69 @@ class YouTubeMusic(client: OkHttpClient, locale: Locale = Locale.getDefault()) {
     private data class Cached(val url: String, val mime: String, val bitrate: Int, val expiresAtMs: Long)
     private val resolved = ConcurrentHashMap<String, Cached>()
 
+    /** In-flight resolves, so a tap, the prefetcher and the player never resolve the same song twice at once. */
+    private val inFlight = ConcurrentHashMap<String, java.util.concurrent.CompletableFuture<Resolution>>()
+
     /** Playable audio URL for [videoId] (blocking). See [resolve]. */
-    fun resolveAudioUrl(videoId: String, forceRefresh: Boolean = false): String = resolve(videoId, forceRefresh).url
+    fun resolveAudioUrl(videoId: String, forceRefresh: Boolean = false, smallest: Boolean = preferSmallest): String =
+        resolve(videoId, forceRefresh, smallest).url
+
+    /**
+     * Media-cache key for [videoId] at a quality. Best and data-saver streams are different files,
+     * so they must never share cached bytes. Downloads always use [smallest] = false.
+     */
+    fun cacheKey(videoId: String, smallest: Boolean = preferSmallest) = YouTubeParsing.cacheKey(videoId, smallest)
 
     /**
      * Resolves [videoId] to a playable audio URL (blocking). Order: in-memory cache (until shortly
      * before YouTube's expiry) → audio-only extraction (skips metadata calls, see
-     * [NewPipeDownloader]) → full extraction as a fallback.
+     * [NewPipeDownloader]) → full extraction as a fallback. Concurrent calls for the same song share
+     * one request.
      */
-    fun resolve(videoId: String, forceRefresh: Boolean = false): Resolution {
+    fun resolve(videoId: String, forceRefresh: Boolean = false, smallest: Boolean = preferSmallest): Resolution {
         val t0 = System.nanoTime()
-        val now = System.currentTimeMillis()
-        if (!forceRefresh) resolved[videoId]?.takeIf { it.expiresAtMs > now }?.let {
+        val key = "$videoId/$smallest"
+        if (!forceRefresh) resolved[key]?.takeIf { it.expiresAtMs > System.currentTimeMillis() }?.let {
             return Resolution(it.url, How.MEMORY, it.mime, it.bitrate, (System.nanoTime() - t0) / 1_000_000)
         }
+        val mine = java.util.concurrent.CompletableFuture<Resolution>()
+        val running = if (forceRefresh) null else inFlight.putIfAbsent(key, mine)
+        if (running != null) {
+            val r = try { running.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
+            return r.copy(millis = (System.nanoTime() - t0) / 1_000_000)
+        }
+        try {
+            val r = fetch(videoId, smallest, t0)
+            resolved[key] = Cached(r.url, r.mime, r.bitrate, (YouTubeParsing.expiryMs(r.url) ?: (System.currentTimeMillis() + 3 * 3600_000L)) - 10 * 60_000L)
+            mine.complete(r)
+            return r
+        } catch (e: Throwable) {
+            mine.completeExceptionally(e)
+            throw e
+        } finally {
+            inFlight.remove(key, mine)
+        }
+    }
+
+    private fun fetch(videoId: String, smallest: Boolean, t0: Long): Resolution {
         var how = How.FAST
-        val best = runCatching { pick(audioStreamsFast(videoId)) }.getOrNull() ?: run {
+        val best = runCatching { pick(audioStreamsFast(videoId), smallest) }.getOrNull() ?: run {
             how = How.FULL
-            pick(StreamInfo.getInfo(service, YouTubeParsing.watchUrl(videoId)).audioStreams)
+            pick(StreamInfo.getInfo(service, YouTubeParsing.watchUrl(videoId)).audioStreams, smallest)
         } ?: throw IOException("No playable audio for this YouTube video")
-        val expiry = YouTubeParsing.expiryMs(best.url) ?: (now + 3 * 3600_000L)
-        resolved[videoId] = Cached(best.url, best.mime, best.bitrate, expiry - 10 * 60_000L)
         return Resolution(best.url, how, best.mime, best.bitrate, (System.nanoTime() - t0) / 1_000_000)
     }
 
-    fun isResolved(videoId: String): Boolean = resolved[videoId]?.let { it.expiresAtMs > System.currentTimeMillis() } == true
+    /** Starts resolving [videoId] in the background (the tap, before the player asks). */
+    fun resolveAhead(videoId: String) {
+        if (isResolved(videoId)) return
+        Thread({ runCatching { resolve(videoId) } }, "regx-resolve").apply { isDaemon = true }.start()
+    }
 
-    fun invalidate(videoId: String) { resolved.remove(videoId) }
+    fun isResolved(videoId: String, smallest: Boolean = preferSmallest): Boolean =
+        resolved["$videoId/$smallest"]?.let { it.expiresAtMs > System.currentTimeMillis() } == true
+
+    fun invalidate(videoId: String) { resolved.remove("$videoId/true"); resolved.remove("$videoId/false") }
 
     private fun audioStreamsFast(videoId: String): List<AudioStream> {
         NewPipeDownloader.audioOnly.set(true)
@@ -168,11 +203,11 @@ class YouTubeMusic(client: OkHttpClient, locale: Locale = Locale.getDefault()) {
         }
     }
 
-    private fun pick(streams: List<AudioStream>): YouTubeParsing.AudioOption? {
+    private fun pick(streams: List<AudioStream>, smallest: Boolean): YouTubeParsing.AudioOption? {
         val options = streams
             .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
             .map { YouTubeParsing.AudioOption(it.content, it.format?.mimeType ?: "", YouTubeParsing.bitrateOf(it.averageBitrate, it.bitrate, it.itag), it.audioTrackType?.name) }
-        return YouTubeParsing.pickAudio(options, smallest = preferSmallest)
+        return YouTubeParsing.pickAudio(options, smallest = smallest)
     }
 
     // ---- Mapping -----------------------------------------------------------------------------
@@ -217,6 +252,12 @@ object YouTubeParsing {
 
     data class Thumb(val url: String, val width: Int, val height: Int)
     data class AudioOption(val url: String, val mime: String, val bitrate: Int, val trackType: String?)
+
+    /** Media-cache key: "yt:<id>" for the best stream (also what downloads use), "yt:<id>:low" for data saver. */
+    fun cacheKey(videoId: String, smallest: Boolean) = if (smallest) "yt:$videoId:low" else "yt:$videoId"
+
+    /** "yt:<id>" or "yt:<id>:low" → id. */
+    fun idFromCacheKey(key: String?): String? = key?.removePrefix("yt:")?.substringBefore(':')?.takeIf { it.isNotEmpty() && key.startsWith("yt:") }
 
     fun watchUrl(videoId: String) = "https://www.youtube.com/watch?v=$videoId"
 

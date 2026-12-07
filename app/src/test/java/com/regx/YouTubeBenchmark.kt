@@ -74,5 +74,16 @@ class YouTubeBenchmark {
             println("#$i ${if (i == 0) "COLD" else "warm"} resolve=$resolveMs ms via ${res.how}, firstByte=$firstByte ms (HTTP $code, itag=$itag, ${res.bitrate / 1000} kbps ${res.mime}), ${reqs.size} network requests:")
             reqs.forEach(::println)
         }
+
+        // A tap, the prefetcher and the player asking at once must share one request.
+        log.clear()
+        val id = ids.last()
+        yt.invalidate(id)
+        val threads = (1..3).map { Thread { yt.resolve(id) } }
+        val t2 = System.nanoTime()
+        threads.forEach(Thread::start); threads.forEach(Thread::join)
+        val players = log.count { it.contains("/player") }
+        println("3 concurrent resolves of one song: ${ms(t2)} ms, $players player request(s)")
+        org.junit.Assert.assertEquals(1, players)
     }
 }
