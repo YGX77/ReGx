@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0-alpha (alpha 8)
 - **iOS Glass and iOS Glass Light themes:** iPhone-style, built to Apple's Liquid Glass rules. Frosted glass is
   only on the tab bar and the floating capsule mini player (content stays solid), with a regular blur, no tint,
   and a light rim. The song's artwork colours the background, system blue marks only the selected tab and

@@ -1,4 +1,4 @@
-# Known issues (0.7.0-alpha)
+# Known issues (0.8.0-alpha)
 
 ## Testing
 - **Not tested on a phone or emulator.** This release was checked with 47 automated tests (including live
@@ -6,7 +6,7 @@
   APK (manifest, permissions, signature, code shrinking). The app itself hasn't been run since alpha 5's features
   were added. Playback, downloads, offline mode, the widget, Android Auto, crossfade and the equalizer need checking
   on a real device.
-- **The setup pages (new in 0.7.0) have never been seen on a screen.** Their drawings and layout were built and
+- **The setup pages (0.7.0), the iOS Glass themes and the calmer layouts (0.8.0) have never been seen on a screen.** Their drawings and layout were built and
   compiled but not viewed, so spacing or sizes may be off on some phones.
 - **YouTube Music sign-in has never been tried with a real account.** Google may refuse the in-app sign-in with
   "This browser or app may not be secure".
