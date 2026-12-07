@@ -1,5 +1,7 @@
 package com.regx.ui
 
+import kotlinx.coroutines.flow.map
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -83,7 +85,23 @@ fun ReGxRoot(container: AppContainer, nav: Navigator, cache: UiCache) {
     val cfg by container.customization.config.collectAsStateWithLifecycle()
     val player by container.player.state.collectAsStateWithLifecycle()
     val palette = rememberArtworkPalette(player.current?.artworkUri)
-    ReGxTheme(cfg, palette) { RootContent(container, nav, cache, cfg) }
+    val setupDone by remember { container.settings.settings.map { it.setupDone } }.collectAsState(initial = null)
+    ReGxTheme(cfg, palette) {
+        when {
+            // Settings not read yet: just the background, so the setup never flashes for returning users.
+            setupDone == null -> Box(Modifier.fillMaxSize().background(ReGx.colors.bg))
+            setupDone == false || nav.setupOpen -> com.regx.ui.setup.SetupFlow(container) { exit ->
+                nav.setupOpen = false
+                when (exit) {
+                    com.regx.ui.setup.SetupExit.HOME -> nav.select(Tab.HOME)
+                    com.regx.ui.setup.SetupExit.SIGN_IN -> nav.push(Screen.SignIn)
+                    com.regx.ui.setup.SetupExit.LOCAL -> { cache.libraryTab = 3; nav.select(Tab.LIBRARY) }
+                    com.regx.ui.setup.SetupExit.SPOTIFY -> { nav.select(Tab.LIBRARY); nav.push(Screen.SpotifyImport()) }
+                }
+            }
+            else -> RootContent(container, nav, cache, cfg)
+        }
+    }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

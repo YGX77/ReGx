@@ -27,6 +27,8 @@ data class Settings(
     val bassBoost: Int = 0,
     /** Extra loudness in millibels, 0..1000. */
     val loudnessBoost: Int = 0,
+    /** The first-run setup has been finished or skipped. */
+    val setupDone: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore("settings")
@@ -41,6 +43,7 @@ class SettingsRepository(private val context: Context) {
     private val kEqPreset = stringPreferencesKey("eq_preset")
     private val kBass = intPreferencesKey("bass_boost")
     private val kLoud = intPreferencesKey("loudness_boost")
+    private val kSetup = booleanPreferencesKey("setup_done")
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
         Settings(
@@ -53,6 +56,7 @@ class SettingsRepository(private val context: Context) {
             eqPreset = p[kEqPreset] ?: "",
             bassBoost = (p[kBass] ?: 0).coerceIn(0, 1000),
             loudnessBoost = (p[kLoud] ?: 0).coerceIn(0, 1000),
+            setupDone = p[kSetup] ?: false,
         )
     }
 
@@ -64,5 +68,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setEqEnabled(v: Boolean) = context.dataStore.edit { it[kEqOn] = v }
     suspend fun setEqPreset(name: String) = context.dataStore.edit { it[kEqPreset] = name }
     suspend fun setBassBoost(v: Int) = context.dataStore.edit { it[kBass] = v.coerceIn(0, 1000) }
+    suspend fun setSetupDone(v: Boolean) = context.dataStore.edit { it[kSetup] = v }
     suspend fun setLoudnessBoost(v: Int) = context.dataStore.edit { it[kLoud] = v.coerceIn(0, 1000) }
 }

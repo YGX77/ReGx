@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- **Setup pages:** on first launch (and from Settings › Setup), a welcome and seven pages of visual choices:
+  theme preset, accent colour, player layout and cover shape, mini player and tab labels, Home layout and greeting,
+  audio quality, crossfade and autoplay, animations, glass and performance mode. Each option is a small drawing in
+  your colours, and choices apply as you tap. The last page offers YouTube Music sign-in, Spotify import and phone
+  music. Updating from an earlier alpha shows the setup once, starting from your current settings.
+
 ## 0.6.0-alpha (alpha 6)
 
 Compared with alpha 5. Version numbers start here: `versionName` 0.6.0-alpha, `versionCode` 6

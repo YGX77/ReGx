@@ -40,6 +40,8 @@ class Navigator {
     private val stacks = mutableStateMapOf<Tab, List<Screen>>()
     var playerOpen by mutableStateOf(false)
     var queueOpen by mutableStateOf(false)
+    /** The setup pages, opened again from Settings. */
+    var setupOpen by mutableStateOf(false)
 
     val current: Screen get() = stacks[tab]?.lastOrNull() ?: tab.root()
     val canGoBack: Boolean get() = playerOpen || queueOpen || (stacks[tab]?.size ?: 0) > 0 || tab != Tab.HOME

@@ -14,6 +14,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import kotlin.math.roundToInt
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -120,6 +122,13 @@ fun SettingsScreen() {
         val options = listOf(null, 15, 30, 45, 60)
         TagRow(listOf("Off", "15 min", "30 min", "45 min", "1 hour"), if (sleepAt == null) 0 else -1, { env.container.player.setSleepTimer(options[it]) })
         if (sleepAt != null) Hint("Pausing at ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(sleepAt))}.")
+
+        Section("Setup")
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Choose the look, player, Home, sound and motion again, with a preview of each option.", style = ReGxType.body14, color = c.textMuted, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(12.dp))
+            com.regx.ui.components.TintButton("Run setup") { env.nav.setupOpen = true }
+        }
 
         Section("About")
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

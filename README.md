@@ -41,6 +41,7 @@ Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQT
 - **Lyrics-first player:**
   - Synced lyrics from [LRCLIB](https://lrclib.net), with the current line filling in word by word and a glow.
   - Four player layouts, four backgrounds, three seek-bar styles.
+- **Setup on first launch:** a welcome and seven pages of choices (look, accent colour, player layout and cover shape, mini player and tab labels, Home layout, sound and crossfade, motion and glass), each option drawn as a small preview in your colours and applied as you tap; then sign in, import from Spotify or open phone music. Run it again from Settings › Setup.
 - **Customization Studio:** 8 categories with live previews.
   - **Appearance:** dark, OLED, AMOLED, light or custom; HEX accent; artwork colours; gradients; corner roundness.
   - **Glass & blur:** set per surface.
