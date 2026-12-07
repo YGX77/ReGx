@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- **Home shortcuts show your online playlists:** Liked songs, then your YouTube Music playlists (when signed in),
+  your ReGx playlists, saved albums and your YouTube Music albums. Mixes of artists you play fill any space left.
+  Recently played albums, channels and phone folders (like "WhatsApp Audio") no longer appear there.
+
 ## 0.8.1-alpha
 - **Less generic look:** no more blue-to-purple gradients. Placeholder tiles and the Studio banner are flat colour,
   and only Liked Songs uses the solid accent; Downloads, On this phone and History use a soft tint.

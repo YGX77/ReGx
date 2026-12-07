@@ -122,7 +122,7 @@ fun HomeScreen() {
             when (section) {
                 HomeSection.SHORTCUTS -> if (!isNew) {
                     shown++
-                    item("shortcuts") { Shortcuts(buildShortcuts(env, recent, playlists, saved, cfg.shortcutCount)) }
+                    item("shortcuts") { Shortcuts(buildShortcuts(env, recent, playlists, saved, account.playlists, account.albums, cfg.shortcutCount)) }
                 }
                 HomeSection.RECENT -> if (recent.isNotEmpty()) {
                     shown++
@@ -273,21 +273,27 @@ private fun Welcome() {
     }
 }
 
+/**
+ * The shortcut grid: your online library. Liked songs, then your YouTube Music playlists, your
+ * ReGx playlists, saved albums and your YouTube Music albums. Only when that leaves room (signed
+ * out, small library) do mixes of artists you play fill in. Recently played albums, channels and
+ * phone folders are not shortcuts any more; they are in Recently played.
+ */
 private fun buildShortcuts(
     env: com.regx.ui.ScreenEnv,
     recent: List<Track>,
     playlists: List<com.regx.model.Playlist>,
     saved: List<Album>,
+    ytPlaylists: List<Album>,
+    ytAlbums: List<Album>,
     count: Int,
 ): List<Shortcut> = buildList {
     add(Shortcut("liked", "Liked songs", null, solid = true, icon = Icons.Rounded.Favorite) { env.nav.push(Screen.Liked) })
-    if (env.downloads.isNotEmpty()) add(Shortcut("downloads", "Downloads", null, solid = true, icon = Icons.Rounded.DownloadForOffline) { env.cache.libraryTab = 2; env.nav.select(Tab.LIBRARY) })
-    playlists.take(2).forEach { p -> add(Shortcut("p${p.id}", p.name, p.artworkUri) { env.nav.push(Screen.PlaylistPage(p.id)) }) }
-    saved.take(2).forEach { a -> add(Shortcut("a${a.id}", a.title, a.artworkUri) { env.nav.openAlbum(a) }) }
-    recent.filter { it.albumId != null }.distinctBy { it.albumId }.forEach { t ->
-        if (none { s -> s.title == (t.album ?: t.title) }) add(Shortcut("al${t.albumId}", t.album ?: t.title, t.artworkUri) { env.nav.push(Screen.AlbumPage(t.source, t.albumId!!, t.album)) })
-    }
-    recent.distinctBy { it.artist.lowercase() }.forEach { t ->
+    ytPlaylists.filterNot { it.id.endsWith("list=LM") || it.id.endsWith("list=SE") }.forEach { a -> add(Shortcut("y${a.id}", a.title, a.artworkUri) { env.nav.openAlbum(a) }) }
+    playlists.forEach { p -> add(Shortcut("p${p.id}", p.name, p.artworkUri) { env.nav.push(Screen.PlaylistPage(p.id)) }) }
+    saved.filter { it.source == Source.YOUTUBE }.forEach { a -> add(Shortcut("a${a.id}", a.title, a.artworkUri) { env.nav.openAlbum(a) }) }
+    ytAlbums.forEach { a -> add(Shortcut("ya${a.id}", a.title, a.artworkUri) { env.nav.openAlbum(a) }) }
+    recent.filter { it.source == Source.YOUTUBE }.distinctBy { it.artist.lowercase() }.forEach { t ->
         val id = YouTubeParsing.videoId(t.streamUri) ?: return@forEach
         add(Shortcut("mx$id", "${t.artist} Mix", t.artworkUri) { env.nav.push(Screen.AlbumPage(Source.YOUTUBE, YouTubeParsing.mixUrl(id), "${t.artist} Mix")) })
     }
