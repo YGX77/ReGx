@@ -251,7 +251,7 @@ fun NowPlayingScreen(
                             else -> CoverBlock(track, cfg, lyrics, synced != null || plain != null, Modifier) { showLyrics = true }
                         }
                         if (showLyrics && hasLyrics) IconButton(onClick = { fullLyrics = true }, modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp)) {
-                            Icon(Icons.Rounded.OpenInFull, "Full-screen lyrics", tint = White.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.OpenInFull, "Full-screen lyrics", tint = White.copy(alpha = 0.45f), modifier = Modifier.size(18.dp))
                         }
                     }
                     ControlsPanel(state, position, container, cfg, showLyrics, synced != null || plain != null, { showLyrics = !showLyrics }, onQueue)
@@ -371,7 +371,25 @@ private fun Backdrop(track: Track, palette: ArtworkPalette?, cfg: ThemeConfig) {
 @Composable
 private fun TopRow(track: Track, state: PlayerState, container: AppContainer, actions: TrackActions, onAddToPlaylist: (Track) -> Unit, onClose: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    var sleepDialog by remember { mutableStateOf(false) }
     val c = ReGx.colors
+    if (sleepDialog) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { sleepDialog = false },
+        containerColor = c.surfaceStrong,
+        title = { Text("Sleep timer", style = ReGxType.label14, color = c.text) },
+        text = {
+            Column {
+                listOf(15, 30, 45, 60).forEach { m ->
+                    Text("$m minutes", style = ReGxType.body16, color = c.text,
+                        modifier = Modifier.fillMaxWidth().clickable { container.player.setSleepTimer(m); sleepDialog = false }.padding(vertical = 12.dp))
+                }
+            }
+        },
+        confirmButton = {
+            if (state.sleepAtMs != null) androidx.compose.material3.TextButton(onClick = { container.player.setSleepTimer(null); sleepDialog = false }) { Text("Turn off", color = c.accent) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { sleepDialog = false }) { Text("Cancel", color = c.textMuted) } },
+    )
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Close player", tint = White, modifier = Modifier.size(30.dp)) }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -402,10 +420,8 @@ private fun TopRow(track: Track, state: PlayerState, container: AppContainer, ac
                 if (track.source == com.regx.model.Source.YOUTUBE && track.artist.isNotBlank()) DropdownMenuItem({ Text("Go to artist", style = ReGxType.label14, color = c.text) }, { menu = false; actions.onGoToArtist?.invoke(track) }, leadingIcon = { Icon(Icons.Rounded.Person, null, tint = c.textMuted) })
                 if (track.albumId != null) DropdownMenuItem({ Text("Go to album", style = ReGxType.label14, color = c.text) }, { menu = false; actions.onGoToAlbum?.invoke(track) }, leadingIcon = { Icon(Icons.Rounded.Album, null, tint = c.textMuted) })
                 HorizontalDivider(color = c.border)
-                listOf(15, 30, 60).forEach { m ->
-                    DropdownMenuItem({ Text("Sleep in $m min", style = ReGxType.label14, color = c.text) }, { menu = false; container.player.setSleepTimer(m) }, leadingIcon = { Icon(Icons.Rounded.Bedtime, null, tint = c.textMuted) })
-                }
-                if (state.sleepAtMs != null) DropdownMenuItem({ Text("Cancel sleep timer", style = ReGxType.label14, color = c.accent) }, { menu = false; container.player.setSleepTimer(null) }, leadingIcon = { Icon(Icons.Rounded.Close, null, tint = c.accent) })
+                DropdownMenuItem({ Text(if (state.sleepAtMs != null) "Sleep timer · on" else "Sleep timer", style = ReGxType.label14, color = if (state.sleepAtMs != null) c.accent else c.text) },
+                    { menu = false; sleepDialog = true }, leadingIcon = { Icon(Icons.Rounded.Bedtime, null, tint = if (state.sleepAtMs != null) c.accent else c.textMuted) })
             }
         }
     }
@@ -652,7 +668,9 @@ private fun BottomRow(state: PlayerState, cfg: ThemeConfig, showLyrics: Boolean,
             Icon(Icons.Rounded.Lyrics, "Lyrics", tint = White.copy(alpha = if (showLyrics && lyricsAvailable) 1f else 0.45f))
         } else Spacer(Modifier.size(48.dp))
         Spacer(Modifier.weight(1f))
-        val next = if (state.shuffle || state.repeat == Repeat.ONE) null else state.queue.getOrNull(state.index + 1)
+        // "Next" only near the end of the song, when it's useful; otherwise the row stays quiet.
+        val nearEnd = state.durationMs > 0 && state.durationMs - state.livePosition() < 20_000
+        val next = if (state.shuffle || state.repeat == Repeat.ONE || !nearEnd) null else state.queue.getOrNull(state.index + 1)
         when {
             state.radioLoading -> MonoLabel("Finding similar songs…", color = White.copy(alpha = 0.6f))
             state.sleepAtMs != null -> {

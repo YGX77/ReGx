@@ -8,6 +8,16 @@
   with no monospaced metadata.
 - **Light rim** option for glass (Studio › Glass): the edge catches light along the top.
 - Presets now also set the cover shape.
+- **Calmer UI** (less on screen at once; the rest is one tap away):
+  - Settings is a short list of categories (account, playback and sound, downloads, reliability, setup and
+    about), each with a one-line summary, opening its own page. Bass and loudness boost sit behind a button.
+  - Customization Studio categories show the essentials first; "Show all options" reveals the fine-tuning.
+    Theme actions are two buttons plus a ⋯ menu instead of five buttons.
+  - Home shows five sections, then "Show more"; your YouTube Music shelves are limited to three.
+  - Library's pinned collections are a compact 2×2 grid; the sign-in nudge only shows when the library is empty.
+  - Song menus are grouped (play · keep · go to) with dividers.
+  - Now Playing: "Next" appears only in the last 20 seconds of a song; the four sleep-timer menu entries are one
+    entry with a picker; the full-screen lyrics button is quieter.
 - **Fixed:** opening sign-in, Spotify import or phone music from the setup's last page, then pressing Back, went
   to Home. It now returns to the setup.
 

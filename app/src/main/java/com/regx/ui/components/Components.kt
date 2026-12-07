@@ -527,22 +527,28 @@ fun TrackMenu(track: Track, expanded: Boolean, onDismiss: () -> Unit, actions: T
             leadingIcon = { Icon(icon, null, tint = c.textMuted) },
             onClick = { onDismiss(); act() },
         )
-        if (track.source == com.regx.model.Source.YOUTUBE) actions.onStartRadio?.let { radio -> item("Start radio", Icons.Rounded.Radio) { radio(track) } }
+        // Grouped, so the list reads as three short sets instead of one long one:
+        // play it · keep it · go somewhere.
         item("Play next", Icons.Rounded.SkipNext) { actions.onPlayNext(track) }
         item("Add to queue", Icons.AutoMirrored.Rounded.QueueMusic) { actions.onAddToQueue(track) }
+        if (track.source == com.regx.model.Source.YOUTUBE) actions.onStartRadio?.let { radio -> item("Start radio", Icons.Rounded.Radio) { radio(track) } }
+        HorizontalDivider(color = c.border)
         val liked = actions.isLiked(track)
         item(if (liked) "Remove from Liked" else "Like", if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder) { actions.onToggleLike(track) }
         item("Add to playlist", Icons.AutoMirrored.Rounded.PlaylistAdd) { actions.onAddToPlaylist(track) }
         if (actions.canDownload(track)) when (actions.downloadStatus(track)) {
             com.regx.playback.Downloads.Status.DONE -> {
-                item("Save to phone as file", Icons.Rounded.SaveAlt) { actions.onSaveFile(track) }
                 item("Remove download", Icons.Rounded.DownloadForOffline) { actions.onRemoveDownload(track) }
+                item("Save to phone as file", Icons.Rounded.SaveAlt) { actions.onSaveFile(track) }
             }
             com.regx.playback.Downloads.Status.DOWNLOADING, com.regx.playback.Downloads.Status.QUEUED -> item("Cancel download", Icons.Rounded.Close) { actions.onRemoveDownload(track) }
             else -> item("Download", Icons.Rounded.Download) { actions.onDownload(track) }
         }
-        if (track.source == com.regx.model.Source.YOUTUBE && track.artist.isNotBlank()) actions.onGoToArtist?.let { go -> item("Go to artist", Icons.Rounded.Person) { go(track) } }
-        actions.onGoToAlbum?.let { go -> if (track.albumId != null) item("Go to album", Icons.Rounded.Album) { go(track) } }
+        val toArtist = if (track.source == com.regx.model.Source.YOUTUBE && track.artist.isNotBlank()) actions.onGoToArtist else null
+        val toAlbum = if (track.albumId != null) actions.onGoToAlbum else null
+        if (toArtist != null || toAlbum != null) HorizontalDivider(color = c.border)
+        toArtist?.let { go -> item("Go to artist", Icons.Rounded.Person) { go(track) } }
+        toAlbum?.let { go -> item("Go to album", Icons.Rounded.Album) { go(track) } }
         actions.onRemove?.let { rm -> HorizontalDivider(color = c.border); item("Remove", Icons.Rounded.Close) { rm(track) } }
     }
 }

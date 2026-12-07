@@ -157,23 +157,21 @@ fun LibraryScreen() {
                     }
                 }
                 // Pinned: your collections that aren't playlists or albums.
-                if (showPlaylists) item("pin-liked") {
+                if (tab == 0) item("pin-liked") {
                     ListRow("Liked Songs", "Playlist · ${env.likedIds.size} songs", null, { env.nav.push(Screen.Liked) }, solidArt = true, artIcon = Icons.Rounded.Favorite, artSize = 64.dp)
                 }
-                if (tab == -1) {
-                    item("pin-dl") {
-                        ListRow(
-                            "Downloads",
-                            if (downloading > 0) "$downloaded songs · $downloading downloading" else if (downloaded > 0) "$downloaded songs · play offline" else "Songs you download play offline",
-                            null, { cache.libraryTab = 2 }, solidArt = true, artIcon = Icons.Rounded.DownloadForOffline, artSize = 64.dp,
-                        )
-                    }
-                    item("pin-local") {
-                        val n = cache.localTracks?.size
-                        ListRow("On this phone", if (!perm.granted) "Music files stored on your phone" else if (n == null) "Looking for music…" else "$n songs", null, { cache.libraryTab = 3 }, solidArt = true, artIcon = Icons.Rounded.PhoneAndroid, artSize = 64.dp)
-                    }
-                    item("pin-history") {
-                        ListRow("History", "Recently played", null, { env.nav.push(Screen.History) }, solidArt = true, artIcon = Icons.Rounded.History, artSize = 64.dp)
+                // Pinned collections as a compact 2x2 grid instead of four tall rows.
+                if (tab == -1) item("pins") {
+                    val localCount = cache.localTracks?.size
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            com.regx.ui.components.QuickTile("Liked Songs", null, { env.nav.push(Screen.Liked) }, Modifier.weight(1f), solid = true, icon = Icons.Rounded.Favorite)
+                            com.regx.ui.components.QuickTile(if (downloading > 0) "Downloads · $downloading" else "Downloads", null, { cache.libraryTab = 2 }, Modifier.weight(1f), solid = true, icon = Icons.Rounded.DownloadForOffline)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            com.regx.ui.components.QuickTile(if (localCount != null && localCount > 0) "On this phone · $localCount" else "On this phone", null, { cache.libraryTab = 3 }, Modifier.weight(1f), solid = true, icon = Icons.Rounded.PhoneAndroid)
+                            com.regx.ui.components.QuickTile("History", null, { env.nav.push(Screen.History) }, Modifier.weight(1f), solid = true, icon = Icons.Rounded.History)
+                        }
                     }
                 }
                 if (items.isNotEmpty()) item { Spacer(Modifier.height(4.dp)) }
@@ -189,7 +187,7 @@ fun LibraryScreen() {
                     if (tab == 0) EmptyState("No playlists yet", "Long-press any song and choose “Add to playlist”, make one now, or import one from Spotify with +.", "New playlist" to { newPlaylist = true })
                     else EmptyState("No saved albums", "Tap the heart on an album or playlist page to keep it here.")
                 }
-                if (account.status == com.regx.account.YouTubeAccount.Status.SIGNED_OUT) item {
+                if (account.status == com.regx.account.YouTubeAccount.Status.SIGNED_OUT && playlists.isEmpty() && saved.isEmpty()) item {
                     Row(
                         Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth().clip(com.regx.ui.theme.ReGxShapes.lg).background(c.surface).padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,

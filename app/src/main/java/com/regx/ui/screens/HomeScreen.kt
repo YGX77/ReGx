@@ -114,12 +114,18 @@ fun HomeScreen() {
         if (!online) item("offline") { OfflineCard() }
         else if (isNew) item { Welcome() }
 
+        // Five sections at first; the rest wait behind "Show more" (less to take in at once).
+        var shown = 0
+        var held = false
         cfg.visibleSections.forEach { section ->
+            if (!env.cache.homeExpanded && shown >= HOME_SECTIONS_AT_FIRST) { held = true; return@forEach }
             when (section) {
-                HomeSection.SHORTCUTS -> if (!isNew) item("shortcuts") {
-                    Shortcuts(buildShortcuts(env, recent, playlists, saved, cfg.shortcutCount))
+                HomeSection.SHORTCUTS -> if (!isNew) {
+                    shown++
+                    item("shortcuts") { Shortcuts(buildShortcuts(env, recent, playlists, saved, cfg.shortcutCount)) }
                 }
                 HomeSection.RECENT -> if (recent.isNotEmpty()) {
+                    shown++
                     val list = recent.take(cfg.recentCount)
                     header("recent", "Recently played", "History") { env.nav.push(Screen.History) }
                     if (cfg.recentAsList || cfg.cardLayout == CardLayout.LIST) {
@@ -131,6 +137,7 @@ fun HomeScreen() {
                 HomeSection.QUICK_PICKS -> {
                     val picks = feed?.quickPicks.orEmpty().take(cfg.quickPicksCount)
                     if (picks.isNotEmpty() || (feedLoading && recent.isNotEmpty())) {
+                        shown++
                         item("qp-h") {
                             Spacer(Modifier.height(14.dp))
                             SectionHeader("Quick picks", if (picks.isNotEmpty()) "Play all" else null, { env.play(picks, 0) }, subtitle = feed?.seedTitle?.let { "Based on $it" })
@@ -139,9 +146,10 @@ fun HomeScreen() {
                     }
                 }
                 HomeSection.FOR_YOU -> if (account.signedIn) {
-                    account.home.take(6).forEachIndexed { n, shelf ->
+                    account.home.take(3).forEachIndexed { n, shelf ->
                         val usable = shelf.items.filter { it.videoId != null || it.toAlbum() != null }
                         if (usable.isEmpty()) return@forEachIndexed
+                        shown++
                         val songs = usable.mapNotNull { it.toTrack() }
                         header("yt$n", shelf.title, if (songs.size == usable.size) "Play" else null) { env.play(songs, 0) }
                         item("yt$n-row") { ForYouShelf(usable, songs, cardWidth) }
@@ -150,6 +158,7 @@ fun HomeScreen() {
                 HomeSection.MIXES -> {
                     val seeds = recent.filter { YouTubeParsing.videoId(it.streamUri) != null }.distinctBy { it.artist.lowercase() }.take(cfg.mixesCount)
                     if (seeds.isNotEmpty()) {
+                        shown++
                         header("mixes", "Your mixes", null) {}
                         item("mixes-row") {
                             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -161,6 +170,7 @@ fun HomeScreen() {
                 HomeSection.TRENDING -> {
                     val trending = feed?.trending.orEmpty().take(cfg.trendingCount)
                     if (trending.isNotEmpty() || feedLoading) {
+                        shown++
                         header("trend", "Trending now", if (trending.isNotEmpty()) "Play" else null) { env.play(trending, 0) }
                         item("trend-row") {
                             if (trending.isEmpty()) SkeletonRow(cardWidth) else TrackShelf(trending, cardWidth, cfg.cardLayout) { i -> env.play(trending, i) }
@@ -168,6 +178,7 @@ fun HomeScreen() {
                     }
                 }
                 HomeSection.PLAYLISTS -> if (playlists.isNotEmpty()) {
+                    shown++
                     header("pl", "Your playlists", "See all") { env.cache.libraryTab = 0; env.nav.select(Tab.LIBRARY) }
                     item("pl-row") {
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -176,6 +187,7 @@ fun HomeScreen() {
                     }
                 }
                 HomeSection.SAVED_ALBUMS -> if (saved.isNotEmpty()) {
+                    shown++
                     header("sa", "Saved albums", "See all") { env.cache.libraryTab = 1; env.nav.select(Tab.LIBRARY) }
                     item("sa-row") {
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -185,8 +197,16 @@ fun HomeScreen() {
                 }
             }
         }
+        if (held || env.cache.homeExpanded) item("more") {
+            Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+                TintButton(if (env.cache.homeExpanded) "Show less" else "Show more") { env.cache.homeExpanded = !env.cache.homeExpanded }
+            }
+        }
     }
 }
+
+/** How many Home sections show before "Show more". */
+private const val HOME_SECTIONS_AT_FIRST = 5
 
 private fun LazyListScope.header(key: String, title: String, action: String?, onAction: () -> Unit) {
     item("$key-h") {

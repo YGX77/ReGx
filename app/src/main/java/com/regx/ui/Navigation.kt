@@ -108,6 +108,8 @@ class UiCache {
     val recentSearches = mutableStateListOf<String>()
     /** Phone music, loaded once permission is granted (null = not loaded yet). */
     var localTracks by mutableStateOf<List<com.regx.model.Track>?>(null)
+    /** Home shows every section (after "Show more"). */
+    var homeExpanded by mutableStateOf(false)
     /** Home "From YouTube Music" shelf (null = not loaded). */
     var ytShelf by mutableStateOf<List<com.regx.model.Track>?>(null)
 }

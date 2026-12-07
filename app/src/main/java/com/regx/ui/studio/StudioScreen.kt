@@ -335,6 +335,8 @@ private fun CategoryPage(section: StudioSection, onBack: () -> Unit) {
     val list = rememberLazyListState()
     val update: ((ThemeConfig) -> ThemeConfig) -> Unit = { repo.update(it) }
     var confirmReset by remember { mutableStateOf(false) }
+    // Essentials first; the fine-tuning controls are one tap away.
+    var all by androidx.compose.runtime.saveable.rememberSaveable(section) { mutableStateOf(false) }
 
     // Drag-and-drop for the Home section and nav tab lists (keys "home:X" / "nav:X").
     val reorder = rememberReorderableLazyListState(list) { from, to ->
@@ -364,14 +366,19 @@ private fun CategoryPage(section: StudioSection, onBack: () -> Unit) {
         }
         LazyColumn(state = list, modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = env.contentPadding.calculateBottomPadding())) {
             when (section) {
-                StudioSection.APPEARANCE -> appearance(cfg, update)
-                StudioSection.GLASS -> glass(cfg, update)
-                StudioSection.HOME -> home(cfg, update, reorder)
-                StudioSection.MINI_PLAYER -> miniPlayer(cfg, update)
-                StudioSection.NOW_PLAYING -> nowPlaying(cfg, update)
-                StudioSection.NAVIGATION -> navigation(cfg, update, reorder)
-                StudioSection.ANIMATIONS -> animations(cfg, update)
-                StudioSection.TYPOGRAPHY -> typography(cfg, update)
+                StudioSection.APPEARANCE -> appearance(cfg, update, all)
+                StudioSection.GLASS -> glass(cfg, update, all)
+                StudioSection.HOME -> home(cfg, update, reorder, all)
+                StudioSection.MINI_PLAYER -> miniPlayer(cfg, update, all)
+                StudioSection.NOW_PLAYING -> nowPlaying(cfg, update, all)
+                StudioSection.NAVIGATION -> navigation(cfg, update, reorder, all)
+                StudioSection.ANIMATIONS -> animations(cfg, update, all)
+                StudioSection.TYPOGRAPHY -> typography(cfg, update, all)
+            }
+            item {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    TintButton(if (all) "Show fewer options" else "Show all options") { all = !all }
+                }
             }
         }
     }
@@ -382,7 +389,7 @@ private fun CategoryPage(section: StudioSection, onBack: () -> Unit) {
 
 private typealias Update = ((ThemeConfig) -> ThemeConfig) -> Unit
 
-private fun LazyListScope.appearance(cfg: ThemeConfig, update: Update) {
+private fun LazyListScope.appearance(cfg: ThemeConfig, update: Update, all: Boolean) {
     val a = cfg.appearance
     fun set(f: (Appearance) -> Appearance) = update { it.copy(appearance = f(it.appearance)) }
     item {
@@ -395,10 +402,10 @@ private fun LazyListScope.appearance(cfg: ThemeConfig, update: Update) {
         Group("Accent") {
             ColorRow("Accent colour", a.accent) { v -> set { it.copy(accent = v) } }
             SwitchRow("Accent follows the artwork", a.dynamicAccent, "The accent changes with every song.") { v -> set { it.copy(dynamicAccent = v) } }
-            SwitchRow("Artwork colours", a.dynamicColors, "Tint the player, mini player and album headers with the cover's colours.") { v -> set { it.copy(dynamicColors = v) } }
+            if (all) SwitchRow("Artwork colours", a.dynamicColors, "Tint the player, mini player and album headers with the cover's colours.") { v -> set { it.copy(dynamicColors = v) } }
         }
     }
-    item {
+    if (all) item {
         Group("Background gradient") {
             SwitchRow("Gradient", a.gradient) { v -> set { it.copy(gradient = v) } }
             if (a.gradient) {
@@ -412,7 +419,7 @@ private fun LazyListScope.appearance(cfg: ThemeConfig, update: Update) {
             }
         }
     }
-    item {
+    if (all) item {
         Group("Shape") {
             SliderRow("Corner roundness", a.cornerScale, 0f..1.6f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(cornerScale = v) } }
         }
@@ -428,7 +435,7 @@ private fun SurfaceControls(title: String, s: SurfaceGlass, onChange: (SurfaceGl
     }
 }
 
-private fun LazyListScope.glass(cfg: ThemeConfig, update: Update) {
+private fun LazyListScope.glass(cfg: ThemeConfig, update: Update, all: Boolean) {
     val g = cfg.glass
     fun set(f: (com.regx.customization.Glass) -> com.regx.customization.Glass) = update { it.copy(glass = f(it.glass)) }
     item {
@@ -436,20 +443,26 @@ private fun LazyListScope.glass(cfg: ThemeConfig, update: Update) {
             SwitchRow("Glass effects", g.enabled, if (Build.VERSION.SDK_INT < 31) "Real blur needs Android 12 or newer; you'll get translucency instead." else null) { v -> set { it.copy(enabled = v) } }
             SliderRow("Blur intensity", g.intensity, 0f..2f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(intensity = v) } }
             SwitchRow("Light rim", g.specular, "The glass edge catches light along the top, like real glass") { v -> set { it.copy(specular = v) } }
-            SwitchRow("Tint follows accent", g.tintFollowsAccent) { v -> set { it.copy(tintFollowsAccent = v) } }
-            if (!g.tintFollowsAccent) ColorRow("Glass tint", g.tint) { v -> set { it.copy(tint = v) } }
-            SliderRow("Tint strength", g.tintStrength, 0f..0.6f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(tintStrength = v) } }
-            SliderRow("Border opacity", g.borderOpacity, 0f..0.6f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(borderOpacity = v) } }
-            SliderRow("Background dimming", g.dimming, 0f..0.9f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(dimming = v) } }
-            SliderRow("Saturation", g.saturation, 0f..2f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(saturation = v) } }
         }
     }
-    item { SurfaceControls("Cards", g.cards) { s -> set { it.copy(cards = s) } } }
-    item { SurfaceControls("Navigation bar", g.navigation) { s -> set { it.copy(navigation = s) } } }
-    item { SurfaceControls("Mini-player", g.miniPlayer) { s -> set { it.copy(miniPlayer = s) } } }
+    if (all) {
+        item {
+            Group("Tint and edges") {
+                SwitchRow("Tint follows accent", g.tintFollowsAccent) { v -> set { it.copy(tintFollowsAccent = v) } }
+                if (!g.tintFollowsAccent) ColorRow("Glass tint", g.tint) { v -> set { it.copy(tint = v) } }
+                SliderRow("Tint strength", g.tintStrength, 0f..0.6f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(tintStrength = v) } }
+                SliderRow("Border opacity", g.borderOpacity, 0f..0.6f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(borderOpacity = v) } }
+                SliderRow("Background dimming", g.dimming, 0f..0.9f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(dimming = v) } }
+                SliderRow("Saturation", g.saturation, 0f..2f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(saturation = v) } }
+            }
+        }
+        item { SurfaceControls("Cards", g.cards) { s -> set { it.copy(cards = s) } } }
+        item { SurfaceControls("Navigation bar", g.navigation) { s -> set { it.copy(navigation = s) } } }
+        item { SurfaceControls("Mini-player", g.miniPlayer) { s -> set { it.copy(miniPlayer = s) } } }
+    }
 }
 
-private fun LazyListScope.home(cfg: ThemeConfig, update: Update, reorder: sh.calvin.reorderable.ReorderableLazyListState) {
+private fun LazyListScope.home(cfg: ThemeConfig, update: Update, reorder: sh.calvin.reorderable.ReorderableLazyListState, all: Boolean) {
     val h = cfg.home
     fun set(f: (com.regx.customization.HomeConfig) -> com.regx.customization.HomeConfig) = update { it.copy(home = f(it.home)) }
     item { MonoLabel("Sections · drag to reorder, eye to hide", Modifier.padding(start = 32.dp, top = 12.dp, bottom = 4.dp), color = ReGx.colors.accent) }
@@ -474,16 +487,16 @@ private fun LazyListScope.home(cfg: ThemeConfig, update: Update, reorder: sh.cal
             SwitchRow("Greeting", h.greeting, "“Good evening” instead of “Home”.") { v -> set { it.copy(greeting = v) } }
             ChoiceRow("Shortcuts", listOf(4, 6, 8), h.shortcutCount, { "$it" }) { v -> set { it.copy(shortcutCount = v) } }
             ChoiceRow("Card layout", CardLayout.entries, h.cardLayout, ::pretty) { v -> set { it.copy(cardLayout = v) } }
-            SliderRow("Artwork size", h.artworkSize.toFloat(), 96f..200f, format = { "${it.toInt()} dp" }) { v -> set { it.copy(artworkSize = v.toInt()) } }
+            if (all) SliderRow("Artwork size", h.artworkSize.toFloat(), 96f..200f, format = { "${it.toInt()} dp" }) { v -> set { it.copy(artworkSize = v.toInt()) } }
         }
     }
-    item {
+    if (all) item {
         Group("Recently played") {
             SwitchRow("Show as a list", h.recentAsList) { v -> set { it.copy(recentAsList = v) } }
             SliderRow("How many", h.recentCount.toFloat(), 3f..30f, steps = 26, format = { "${it.toInt()}" }) { v -> set { it.copy(recentCount = v.toInt()) } }
         }
     }
-    item {
+    if (all) item {
         Group("Recommendations") {
             SliderRow("Quick picks", h.quickPicksCount.toFloat(), 4f..24f, steps = 19, format = { "${it.toInt()}" }) { v -> set { it.copy(quickPicksCount = v.toInt()) } }
             SliderRow("Mixes", h.mixesCount.toFloat(), 1f..12f, steps = 10, format = { "${it.toInt()}" }) { v -> set { it.copy(mixesCount = v.toInt()) } }
@@ -492,7 +505,7 @@ private fun LazyListScope.home(cfg: ThemeConfig, update: Update, reorder: sh.cal
     }
 }
 
-private fun LazyListScope.miniPlayer(cfg: ThemeConfig, update: Update) {
+private fun LazyListScope.miniPlayer(cfg: ThemeConfig, update: Update, all: Boolean) {
     val m = cfg.miniPlayer
     fun set(f: (com.regx.customization.MiniPlayerConfig) -> com.regx.customization.MiniPlayerConfig) = update { it.copy(miniPlayer = f(it.miniPlayer)) }
     item {
@@ -502,7 +515,7 @@ private fun LazyListScope.miniPlayer(cfg: ThemeConfig, update: Update) {
             ChoiceRow("Progress", ProgressStyle.entries, m.progress, ::pretty) { v -> set { it.copy(progress = v) } }
         }
     }
-    item {
+    if (all) item {
         Group("Artwork") {
             ChoiceRow("Position", ArtPosition.entries, m.artPosition, ::pretty) { v -> set { it.copy(artPosition = v) } }
             ChoiceRow("Shape", ArtShape.entries, m.artShape, ::pretty) { v -> set { it.copy(artShape = v) } }
@@ -512,23 +525,23 @@ private fun LazyListScope.miniPlayer(cfg: ThemeConfig, update: Update) {
     item {
         Group("Buttons") {
             SwitchRow("Like", m.showLike) { v -> set { it.copy(showLike = v) } }
-            SwitchRow("Previous", m.showPrevious) { v -> set { it.copy(showPrevious = v) } }
-            SwitchRow("Play / pause", m.showPlayPause) { v -> set { it.copy(showPlayPause = v) } }
+            if (all) SwitchRow("Previous", m.showPrevious) { v -> set { it.copy(showPrevious = v) } }
+            if (all) SwitchRow("Play / pause", m.showPlayPause) { v -> set { it.copy(showPlayPause = v) } }
             SwitchRow("Next", m.showNext) { v -> set { it.copy(showNext = v) } }
-            SwitchRow("Swipe gestures", m.swipeGestures, "Swipe sideways to skip, up to open.") { v -> set { it.copy(swipeGestures = v) } }
+            if (all) SwitchRow("Swipe gestures", m.swipeGestures, "Swipe sideways to skip, up to open.") { v -> set { it.copy(swipeGestures = v) } }
         }
     }
-    item {
+    if (all) item {
         Group("Size & spacing") {
             SliderRow("Height", m.height.toFloat(), 48f..84f, format = { "${it.toInt()} dp" }) { v -> set { it.copy(height = v.toInt()) } }
             SliderRow("Margin", m.margin.toFloat(), 0f..24f, format = { "${it.toInt()} dp" }) { v -> set { it.copy(margin = v.toInt()) } }
             SliderRow("Corner radius", m.cornerRadius.toFloat(), 0f..40f, format = { "${it.toInt()} dp" }) { v -> set { it.copy(cornerRadius = v.toInt()) } }
         }
     }
-    item { SurfaceControls("Transparency & blur", cfg.glass.miniPlayer) { s -> update { it.copy(glass = it.glass.copy(miniPlayer = s)) } } }
+    if (all) item { SurfaceControls("Transparency & blur", cfg.glass.miniPlayer) { s -> update { it.copy(glass = it.glass.copy(miniPlayer = s)) } } }
 }
 
-private fun LazyListScope.nowPlaying(cfg: ThemeConfig, update: Update) {
+private fun LazyListScope.nowPlaying(cfg: ThemeConfig, update: Update, all: Boolean) {
     val n = cfg.nowPlaying
     fun set(f: (com.regx.customization.NowPlayingConfig) -> com.regx.customization.NowPlayingConfig) = update { it.copy(nowPlaying = f(it.nowPlaying)) }
     fun lyr(f: (com.regx.customization.LyricsLook) -> com.regx.customization.LyricsLook) = set { it.copy(lyrics = f(it.lyrics)) }
@@ -539,7 +552,7 @@ private fun LazyListScope.nowPlaying(cfg: ThemeConfig, update: Update) {
             ChoiceRow("Background", NpBackground.entries, n.background, ::pretty) { v -> set { it.copy(background = v) } }
         }
     }
-    item {
+    if (all) item {
         Group("Controls") {
             ChoiceRow("Arrangement", ControlLayout.entries, n.controls, ::pretty) { v -> set { it.copy(controls = v) } }
             ChoiceRow("Play button", PlayButton.entries, n.playButton, ::pretty) { v -> set { it.copy(playButton = v) } }
@@ -552,15 +565,17 @@ private fun LazyListScope.nowPlaying(cfg: ThemeConfig, update: Update) {
             SliderRow("Size", n.lyrics.size.toFloat(), 18f..44f, format = { "${it.toInt()} sp" }) { v -> lyr { it.copy(size = v.toInt()) } }
             ChoiceRow("Alignment", LyricsAlign.entries, n.lyrics.align, ::pretty) { v -> lyr { it.copy(align = v) } }
             ChoiceRow("Active line colour", LyricsColor.entries, n.lyrics.activeColor, ::pretty) { v -> lyr { it.copy(activeColor = v) } }
-            SliderRow("Other lines", n.lyrics.inactiveOpacity, 0.1f..0.9f, format = { "${(it * 100).toInt()}%" }) { v -> lyr { it.copy(inactiveOpacity = v) } }
-            SwitchRow("Glow", n.lyrics.glow) { v -> lyr { it.copy(glow = v) } }
-            SwitchRow("Blur neighbouring lines", n.lyrics.blurNeighbours) { v -> lyr { it.copy(blurNeighbours = v) } }
-            SwitchRow("Word-by-word fill", n.lyrics.wordFill) { v -> lyr { it.copy(wordFill = v) } }
+            if (all) SliderRow("Other lines", n.lyrics.inactiveOpacity, 0.1f..0.9f, format = { "${(it * 100).toInt()}%" }) { v -> lyr { it.copy(inactiveOpacity = v) } }
+            if (all) {
+                SwitchRow("Glow", n.lyrics.glow) { v -> lyr { it.copy(glow = v) } }
+                SwitchRow("Blur neighbouring lines", n.lyrics.blurNeighbours) { v -> lyr { it.copy(blurNeighbours = v) } }
+                SwitchRow("Word-by-word fill", n.lyrics.wordFill) { v -> lyr { it.copy(wordFill = v) } }
+            }
         }
     }
 }
 
-private fun LazyListScope.navigation(cfg: ThemeConfig, update: Update, reorder: sh.calvin.reorderable.ReorderableLazyListState) {
+private fun LazyListScope.navigation(cfg: ThemeConfig, update: Update, reorder: sh.calvin.reorderable.ReorderableLazyListState, all: Boolean) {
     val n = cfg.navigation
     fun set(f: (com.regx.customization.NavigationConfig) -> com.regx.customization.NavigationConfig) = update { it.copy(navigation = f(it.navigation)) }
     item { MonoLabel("Tabs · drag to reorder, eye to hide (Home stays)", Modifier.padding(start = 32.dp, top = 12.dp, bottom = 4.dp), color = ReGx.colors.accent) }
@@ -582,25 +597,25 @@ private fun LazyListScope.navigation(cfg: ThemeConfig, update: Update, reorder: 
     }
     item {
         Group("Look", Modifier.padding(top = 8.dp)) {
-            ChoiceRow("Icons", IconStyle.entries, n.icons, ::pretty) { v -> set { it.copy(icons = v) } }
+            if (all) ChoiceRow("Icons", IconStyle.entries, n.icons, ::pretty) { v -> set { it.copy(icons = v) } }
             ChoiceRow("Labels", NavLabels.entries, n.labels, ::pretty) { v -> set { it.copy(labels = v) } }
             ChoiceRow("Active indicator", NavIndicator.entries, n.indicator, ::pretty) { v -> set { it.copy(indicator = v) } }
             ChoiceRow("Background", NavBackground.entries, n.background, ::pretty) { v -> set { it.copy(background = v) } }
-            SliderRow("Height", n.height.toFloat(), 52f..84f, format = { "${it.toInt()} dp" }) { v -> set { it.copy(height = v.toInt()) } }
+            if (all) SliderRow("Height", n.height.toFloat(), 52f..84f, format = { "${it.toInt()} dp" }) { v -> set { it.copy(height = v.toInt()) } }
         }
     }
 }
 
-private fun LazyListScope.animations(cfg: ThemeConfig, update: Update) {
+private fun LazyListScope.animations(cfg: ThemeConfig, update: Update, all: Boolean) {
     val a = cfg.animations
     fun set(f: (com.regx.customization.AnimationConfig) -> com.regx.customization.AnimationConfig) = update { it.copy(animations = f(it.animations)) }
     item {
         Group("Global") {
             SliderRow("Intensity", a.intensity, 0f..1.5f, format = { when { it <= 0.01f -> "Off"; it < 0.75f -> "Subtle"; it < 1.25f -> "Normal"; else -> "Expressive" } }) { v -> set { it.copy(intensity = v) } }
-            SliderRow("Duration", a.durationScale, 0.5f..2f, format = { "${"%.1f".format(it)}×" }) { v -> set { it.copy(durationScale = v) } }
+            if (all) SliderRow("Duration", a.durationScale, 0.5f..2f, format = { "${"%.1f".format(it)}×" }) { v -> set { it.copy(durationScale = v) } }
         }
     }
-    item {
+    if (all) item {
         Group("Individual animations") {
             SwitchRow("Press feedback", a.pressFeedback, "Cards and buttons shrink slightly when touched.") { v -> set { it.copy(pressFeedback = v) } }
             SwitchRow("Screen transitions", a.screenTransitions) { v -> set { it.copy(screenTransitions = v) } }
@@ -625,21 +640,21 @@ private fun TypePreview() {
     }
 }
 
-private fun LazyListScope.typography(cfg: ThemeConfig, update: Update) {
+private fun LazyListScope.typography(cfg: ThemeConfig, update: Update, all: Boolean) {
     val t = cfg.typography
     fun set(f: (com.regx.customization.TypographyConfig) -> com.regx.customization.TypographyConfig) = update { it.copy(typography = f(it.typography)) }
     item {
         Group("Font") {
             ChoiceRow("Typeface", FontChoice.entries, t.font, { it.label }) { v -> set { it.copy(font = v) } }
-            SwitchRow("Mono metadata", t.monoMetadata, "Durations, counts and labels in Geist Mono.") { v -> set { it.copy(monoMetadata = v) } }
+            if (all) SwitchRow("Mono metadata", t.monoMetadata, "Durations, counts and labels in Geist Mono.") { v -> set { it.copy(monoMetadata = v) } }
         }
     }
     item {
         Group("Size & weight") {
             SliderRow("Text size", t.scale, 0.85f..1.3f, format = { "${(it * 100).toInt()}%" }) { v -> set { it.copy(scale = v) } }
             ChoiceRow("Heading weight", listOf(500, 600, 700), t.headingWeight, { when (it) { 500 -> "Medium"; 600 -> "Semibold"; else -> "Bold" } }) { v -> set { it.copy(headingWeight = v) } }
-            ChoiceRow("Body weight", listOf(400, 500), t.bodyWeight, { if (it == 400) "Regular" else "Medium" }) { v -> set { it.copy(bodyWeight = v) } }
-            SliderRow("Letter spacing", t.letterSpacing, -0.05f..0.08f, format = { "%+.2f em".format(it) }) { v -> set { it.copy(letterSpacing = v) } }
+            if (all) ChoiceRow("Body weight", listOf(400, 500), t.bodyWeight, { if (it == 400) "Regular" else "Medium" }) { v -> set { it.copy(bodyWeight = v) } }
+            if (all) SliderRow("Letter spacing", t.letterSpacing, -0.05f..0.08f, format = { "%+.2f em".format(it) }) { v -> set { it.copy(letterSpacing = v) } }
         }
     }
 }
@@ -676,16 +691,18 @@ private fun ThemesPage(onBack: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = env.contentPadding) {
         item { StudioTopBar("Themes", onBack) }
         item {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TintButton("Save current", Icons.Rounded.Save) { saveDialog = true }
-                TintButton("Import file", Icons.Rounded.FileDownload) { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
-                TintButton("Paste", Icons.Rounded.ContentCopy) { pasteDialog = true }
-            }
-        }
-        item {
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TintButton("Export current", Icons.Rounded.FileUpload) { export("My theme", cfg) }
-                TintButton("Copy as code", Icons.Rounded.ContentCopy) { copy(context, repo.export("My theme", cfg)); env.toast("Theme copied") }
+                TintButton("Import", Icons.Rounded.FileDownload) { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+                Box {
+                    var more by remember { mutableStateOf(false) }
+                    IconButton(onClick = { more = true }) { Icon(Icons.Rounded.MoreVert, "More theme actions", tint = c.textMuted) }
+                    DropdownMenu(more, { more = false }, shape = ReGxShapes.md, containerColor = c.surfaceStrong) {
+                        DropdownMenuItem({ Text("Paste theme code", color = c.text) }, { more = false; pasteDialog = true }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, tint = c.textMuted) })
+                        DropdownMenuItem({ Text("Export current", color = c.text) }, { more = false; export("My theme", cfg) }, leadingIcon = { Icon(Icons.Rounded.FileUpload, null, tint = c.textMuted) })
+                        DropdownMenuItem({ Text("Copy current as code", color = c.text) }, { more = false; copy(context, repo.export("My theme", cfg)); env.toast("Theme copied") }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, tint = c.textMuted) })
+                    }
+                }
             }
         }
         item { Text("Saved", style = ReGxType.heading, color = c.text, modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 6.dp)) }

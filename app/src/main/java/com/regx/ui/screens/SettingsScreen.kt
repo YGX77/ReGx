@@ -14,6 +14,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import kotlin.math.roundToInt
@@ -54,87 +62,118 @@ fun SettingsScreen() {
     val s by repo.settings.collectAsState(Settings())
     val sleepAt = env.player.sleepAtMs
 
+    // A short list of categories; each opens its own page (less to take in at once).
+    var page by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    androidx.activity.compose.BackHandler(enabled = page != null) { page = null }
+    val account by env.container.account.state.collectAsState()
+    val done = env.downloads.values.filter { it.status == com.regx.playback.Downloads.Status.DONE }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(env.contentPadding)) {
-        TopBar("Settings", onBack = { env.nav.back() })
-        Text("Settings", style = ReGxType.title, color = c.text, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-
-        // The way into the Customization Studio.
-        StudioBanner { env.nav.push(com.regx.ui.Screen.Studio) }
-
-        Section("YouTube Music account")
-        AccountRow()
-
-        Section("Audio quality")
-        TagRow(listOf("Best", "Data saver"), if (s.audioQuality == AudioQuality.BEST) 0 else 1, {
-            scope.launch { repo.setAudioQuality(if (it == 0) AudioQuality.BEST else AudioQuality.DATA_SAVER) }
-        })
-        Hint("Best picks the highest bitrate YouTube offers (usually Opus 160 kbps). Data saver picks the smallest stream.")
-
-        Section("Sound")
-        SoundSection()
-
-        Section("Downloads")
-        DownloadsRow()
-
-        Section("Playback")
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Autoplay", style = ReGxType.label14, color = c.text)
-                Text("When the queue ends, keep playing similar songs (the song's YouTube Music mix).", style = ReGxType.body14, color = c.textMuted)
+        when (page) {
+            null -> {
+                TopBar("Settings", onBack = { env.nav.back() })
+                StudioBanner { env.nav.push(com.regx.ui.Screen.Studio) }
+                Spacer(Modifier.height(8.dp))
+                CategoryRow(Icons.Rounded.AccountCircle, "YouTube Music account",
+                    if (account.signedIn) account.profile?.name ?: "Signed in" else "Not signed in") { page = "account" }
+                CategoryRow(Icons.Rounded.GraphicEq, "Playback and sound", listOf(
+                    if (s.audioQuality == AudioQuality.BEST) "Best quality" else "Data saver",
+                    if (s.crossfadeSec > 0) "Crossfade ${s.crossfadeSec} s" else "No crossfade",
+                    if (s.autoplay) "Autoplay on" else "Autoplay off",
+                ).joinToString(" · ")) { page = "playback" }
+                CategoryRow(Icons.Rounded.DownloadForOffline, "Downloads",
+                    if (done.isEmpty()) "Nothing downloaded" else "${done.size} songs · ${"%.0f".format(done.sumOf { it.bytes } / 1048576.0)} MB") { page = "downloads" }
+                CategoryRow(Icons.Rounded.BatteryChargingFull, "Reliability", "Background playback and diagnostics") { page = "reliability" }
+                CategoryRow(Icons.Rounded.Info, "Setup and about", "ReGx ${BuildConfig.VERSION_NAME}") { page = "about" }
             }
-            Switch(s.autoplay, { scope.launch { repo.setAutoplay(it) } }, colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent))
-        }
-
-        Section("Player")
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Open lyrics first", style = ReGxType.label14, color = c.text)
-                Text("Show synced lyrics instead of the cover when available.", style = ReGxType.body14, color = c.textMuted)
+            "account" -> {
+                TopBar("YouTube Music account", onBack = { page = null })
+                AccountRow()
             }
-            Switch(s.lyricsFirst, { scope.launch { repo.setLyricsFirst(it) } }, colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent))
-        }
-
-        Section("Reliability")
-        val context = androidx.compose.ui.platform.LocalContext.current
-        val power = context.getSystemService(android.os.PowerManager::class.java)
-        val unrestricted = power?.isIgnoringBatteryOptimizations(context.packageName) == true
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Background playback", style = ReGxType.label14, color = c.text)
-                Text(
-                    if (unrestricted) "ReGx is exempt from battery optimisation." else "Some phones (Xiaomi, Huawei, Samsung) stop music in the background. Exempting ReGx from battery optimisation prevents that.",
-                    style = ReGxType.body14, color = c.textMuted,
-                )
+            "playback" -> {
+                TopBar("Playback and sound", onBack = { page = null })
+                Section("Audio quality")
+                TagRow(listOf("Best", "Data saver"), if (s.audioQuality == AudioQuality.BEST) 0 else 1, {
+                    scope.launch { repo.setAudioQuality(if (it == 0) AudioQuality.BEST else AudioQuality.DATA_SAVER) }
+                })
+                Hint("Best is usually 160 kbps. Data saver uses the smallest stream.")
+                Section("Playing")
+                SwitchLine("Autoplay", "Keep going with similar songs when the queue ends", s.autoplay) { scope.launch { repo.setAutoplay(it) } }
+                SwitchLine("Open lyrics first", "Show synced lyrics instead of the cover", s.lyricsFirst) { scope.launch { repo.setLyricsFirst(it) } }
+                Section("Sound")
+                SoundSection()
+                Section("Sleep timer")
+                val options = listOf(null, 15, 30, 45, 60)
+                TagRow(listOf("Off", "15 min", "30 min", "45 min", "1 hour"), if (sleepAt == null) 0 else -1, { env.container.player.setSleepTimer(options[it]) })
+                if (sleepAt != null) Hint("Pausing at ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(sleepAt))}.")
             }
-            if (!unrestricted) com.regx.ui.components.TintButton("Open") {
-                runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            "downloads" -> {
+                TopBar("Downloads", onBack = { page = null })
+                DownloadsRow()
+            }
+            "reliability" -> {
+                TopBar("Reliability", onBack = { page = null })
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val power = context.getSystemService(android.os.PowerManager::class.java)
+                val unrestricted = power?.isIgnoringBatteryOptimizations(context.packageName) == true
+                ActionLine("Background playback",
+                    if (unrestricted) "ReGx is exempt from battery optimisation." else "Some phones stop music in the background. Exempt ReGx to prevent it.",
+                    if (unrestricted) null else "Open") {
+                    runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                }
+                ActionLine("Playback diagnostics", "How long each song took to start", "View") { env.nav.push(com.regx.ui.Screen.Diagnostics) }
+            }
+            "about" -> {
+                TopBar("Setup and about", onBack = { page = null })
+                ActionLine("Setup", "Choose the look, player, Home, sound and motion again", "Run setup") { env.nav.openSetup() }
+                Section("About")
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MonoLabel("ReGx ${BuildConfig.VERSION_NAME}")
+                    Text("Music from YouTube Music, via NewPipe Extractor (unofficial). Synced lyrics from LRCLIB (lrclib.net). ReGx is not affiliated with either.", style = ReGxType.body14, color = c.textMuted)
+                }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Playback diagnostics", style = ReGxType.label14, color = c.text)
-                Text("How long each song took to start, and why.", style = ReGxType.body14, color = c.textMuted)
-            }
-            com.regx.ui.components.TintButton("View") { env.nav.push(com.regx.ui.Screen.Diagnostics) }
-        }
+    }
+}
 
-        Section("Sleep timer")
-        val options = listOf(null, 15, 30, 45, 60)
-        TagRow(listOf("Off", "15 min", "30 min", "45 min", "1 hour"), if (sleepAt == null) 0 else -1, { env.container.player.setSleepTimer(options[it]) })
-        if (sleepAt != null) Hint("Pausing at ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(sleepAt))}.")
-
-        Section("Setup")
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Choose the look, player, Home, sound and motion again, with a preview of each option.", style = ReGxType.body14, color = c.textMuted, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(12.dp))
-            com.regx.ui.components.TintButton("Run setup") { env.nav.openSetup() }
+/** One category on the main Settings page: icon, name, a one-line summary of its state. */
+@Composable
+private fun CategoryRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, summary: String, onClick: () -> Unit) {
+    val c = ReGx.colors
+    Row(Modifier.fillMaxWidth().tappable(onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).clip(com.regx.ui.theme.ReGxShapes.md).background(c.surface), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = c.text, modifier = Modifier.size(22.dp))
         }
-
-        Section("About")
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            MonoLabel("ReGx ${BuildConfig.VERSION_NAME}")
-            Text("Music from YouTube Music, via NewPipe Extractor (unofficial). Synced lyrics from LRCLIB (lrclib.net). ReGx is not affiliated with either.", style = ReGxType.body14, color = c.textMuted)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = ReGxType.label14, color = c.text)
+            Text(summary, style = ReGxType.body14, color = c.textMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.textDim)
+    }
+}
+
+@Composable
+private fun SwitchLine(title: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val c = ReGx.colors
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = ReGxType.label14, color = c.text)
+            Text(description, style = ReGxType.body14, color = c.textMuted)
+        }
+        Switch(checked, onChange, colors = SwitchDefaults.colors(checkedTrackColor = c.accent, checkedThumbColor = c.onAccent))
+    }
+}
+
+@Composable
+private fun ActionLine(title: String, description: String, action: String?, onAction: () -> Unit) {
+    val c = ReGx.colors
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = ReGxType.label14, color = c.text)
+            Text(description, style = ReGxType.body14, color = c.textMuted)
+        }
+        if (action != null) { Spacer(Modifier.width(12.dp)); com.regx.ui.components.TintButton(action, onClick = onAction) }
     }
 }
 
@@ -219,7 +258,6 @@ private fun SoundSection() {
     }
 
     SliderLine("Crossfade", s.crossfadeSec.toFloat(), 0f..12f, 11, if (s.crossfadeSec == 0) "Off" else "%v s") { scope.launch { repo.setCrossfade(it.roundToInt()) } }
-    Hint("Songs overlap and fade into each other for this many seconds.")
 
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Equalizer", style = ReGxType.label14, color = c.text, modifier = Modifier.weight(1f))
@@ -228,9 +266,13 @@ private fun SoundSection() {
     if (presets.isEmpty()) Hint("This phone doesn't offer an equalizer to apps.")
     else if (s.eqEnabled) TagRow(presets, presets.indexOf(s.eqPreset), { scope.launch { repo.setEqPreset(presets[it]) } }, Modifier.padding(vertical = 6.dp))
 
-    SliderLine("Bass boost", s.bassBoost / 10f, 0f..100f, 0, if (s.bassBoost == 0) "Off" else "%v %") { scope.launch { repo.setBassBoost((it * 10).roundToInt()) } }
-    SliderLine("Loudness boost", s.loudnessBoost / 100f, 0f..10f, 9, if (s.loudnessBoost == 0) "Off" else "+%v dB") { scope.launch { repo.setLoudnessBoost((it * 100).roundToInt()) } }
-    Hint("Loudness boost makes quiet songs louder; keep it low to avoid distortion.")
+    // Boosts are rarely changed: one tap away, open by itself when one is already on.
+    var boosts by remember { mutableStateOf(s.bassBoost > 0 || s.loudnessBoost > 0) }
+    if (boosts) {
+        SliderLine("Bass boost", s.bassBoost / 10f, 0f..100f, 0, if (s.bassBoost == 0) "Off" else "%v %") { scope.launch { repo.setBassBoost((it * 10).roundToInt()) } }
+        SliderLine("Loudness boost", s.loudnessBoost / 100f, 0f..10f, 9, if (s.loudnessBoost == 0) "Off" else "+%v dB") { scope.launch { repo.setLoudnessBoost((it * 100).roundToInt()) } }
+        Hint("Keep loudness boost low to avoid distortion.")
+    } else Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { com.regx.ui.components.TintButton("Bass and loudness boost") { boosts = true } }
 }
 
 @Composable
