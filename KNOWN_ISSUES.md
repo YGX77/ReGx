@@ -1,4 +1,4 @@
-# Known issues (0.8.0-alpha)
+# Known issues (0.8.1-alpha)
 
 ## Testing
 - **Not tested on a phone or emulator.** This release was checked with 47 automated tests (including live

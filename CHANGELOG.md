@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.1-alpha
 - **Less generic look:** no more blue-to-purple gradients. Placeholder tiles and the Studio banner are flat colour,
   and only Liked Songs uses the solid accent; Downloads, On this phone and History use a soft tint.
 - The ReGx logo bubble no longer sits next to the Home and Library titles (the Studio is first in Settings).
