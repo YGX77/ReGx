@@ -75,6 +75,24 @@ class YouTubeBenchmark {
             reqs.forEach(::println)
         }
 
+        // Statistics over more songs: cold = first resolve in a fresh client (pays for NewPipe's
+        // setup and the visitor ID), warm = every later resolve, first byte = audio request.
+        val more = (yt.searchSongs("classic rock hits").take(8) + yt.searchSongs("arabic pop").take(8)).map { it.streamUri.removePrefix("ytm://") }.distinct()
+        val warm = mutableListOf<Long>(); val bytes = mutableListOf<Long>()
+        more.forEach { id ->
+            val t0 = System.nanoTime()
+            val res = runCatching { yt.resolve(id, forceRefresh = true) }.getOrNull() ?: return@forEach
+            warm += ms(t0)
+            val ua = if (YoutubeParsingHelper.isVisionOsStreamingUrl(res.url)) YoutubeParsingHelper.getVisionOsUserAgent(null) else NewPipeDownloader.USER_AGENT
+            val t1 = System.nanoTime()
+            OkHttpClient().newCall(Request.Builder().url("${res.url}&rn=0&range=0-65535").post(byteArrayOf(0x78, 0).toRequestBody()).header("User-Agent", ua).build()).execute().use { r ->
+                r.body.byteStream().read(); bytes += ms(t1)
+            }
+        }
+        fun stats(l: List<Long>): String { val v = l.sorted(); return "n=${v.size} min=${v.first()} median=${v[v.size / 2]} p90=${v[(v.size * 9 / 10).coerceAtMost(v.size - 1)]} max=${v.last()} ms" }
+        println("SUMMARY warm resolve: ${stats(warm)}")
+        println("SUMMARY first audio byte: ${stats(bytes)}")
+
         // A tap, the prefetcher and the player asking at once must share one request.
         log.clear()
         val id = ids.last()

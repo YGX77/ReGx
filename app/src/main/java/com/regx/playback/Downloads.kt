@@ -70,6 +70,10 @@ class Downloads(
     /** Every download by track id, in the order they were added. */
     val items: StateFlow<Map<String, Item>> = _items.asStateFlow()
 
+    private val _waitingForNetwork = MutableStateFlow(false)
+    /** True while downloads are queued but their network rule (e.g. Wi-Fi only) isn't met. */
+    val waitingForNetwork: StateFlow<Boolean> = _waitingForNetwork.asStateFlow()
+
     private var ticker: Job? = null
 
     val manager: DownloadManager by lazy {
@@ -89,6 +93,7 @@ class Downloads(
                 }
                 override fun onDownloadChanged(downloadManager: DownloadManager, download: Download, finalException: Exception?) = refresh()
                 override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) = refresh()
+                override fun onRequirementsStateChanged(downloadManager: DownloadManager, requirements: Requirements, notMetRequirements: Int) = refresh()
             })
         }
     }
@@ -190,6 +195,7 @@ class Downloads(
             out[d.request.id]?.let { out[d.request.id] = it.copy(status = d.status(), percent = d.percentDownloaded.coerceAtLeast(0f), bytes = d.bytesDownloaded) }
         }
         _items.value = out
+        _waitingForNetwork.value = manager.notMetRequirements != 0 && out.values.any { it.status == Status.QUEUED }
         if (out.values.any { it.status == Status.DOWNLOADING || it.status == Status.QUEUED }) startTicker() else { ticker?.cancel(); ticker = null }
     }
 

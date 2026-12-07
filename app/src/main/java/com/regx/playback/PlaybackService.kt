@@ -65,13 +65,15 @@ class PlaybackService : MediaLibraryService() {
             .setUpstreamDataSourceFactory(YouTubeDataSource.Factory(ytClient, { container.youtube }, reportTimings))
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         // Downloads first (read-only), then the streaming cache, then YouTube.
-        val youtube = CacheDataSource.Factory()
+        fun youtube(reportTimings: Boolean) = CacheDataSource.Factory()
             .setCache(container.downloads.cache)
             .setCacheKeyFactory(container.downloads.cacheKeys)
             .setCacheWriteDataSinkFactory(null)
-            .setUpstreamDataSourceFactory(ytCache(reportTimings = true))
+            .setUpstreamDataSourceFactory(ytCache(reportTimings))
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         val other = DefaultDataSource.Factory(this, OkHttpDataSource.Factory(container.http))
+        fun sources(reportTimings: Boolean) = DefaultMediaSourceFactory(RoutingDataSource.Factory(youtube(reportTimings), other))
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(/* minimumLoadableRetryCount = */ 6))
 
         // Audio-only streams are small: start as soon as ~1 s is buffered (default 2.5 s), and read
         // up to 5 minutes ahead (~6 MB at 160 kbps). The player reads the rest of the current song
@@ -81,8 +83,7 @@ class PlaybackService : MediaLibraryService() {
             .setBufferDurationsMs(30_000, 300_000, 1_000, 2_000)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
-        val mediaSources = DefaultMediaSourceFactory(RoutingDataSource.Factory(youtube, other))
-            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(/* minimumLoadableRetryCount = */ 6))
+        val mediaSources = sources(reportTimings = true)
 
         val player = ExoPlayer.Builder(this)
             .setAudioAttributes(
@@ -96,11 +97,12 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
         player.addListener(TimingListener(player))
-        val fader = Crossfader(this, player, mediaSources).also { crossfader = it }
+        // The crossfade helper's loads must not show up as playback timings.
+        val fader = Crossfader(this, player, sources(reportTimings = false)).also { crossfader = it }
         val fx = AudioEffects(player).also { effects = it }
         settingsJob = container.appScope.launch {
             container.settings.settings.collect { s ->
-                fader.seconds = s.crossfadeSec
+                fader.setSeconds(s.crossfadeSec)
                 fx.apply(s)
             }
         }

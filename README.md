@@ -27,7 +27,7 @@ Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQT
 - **Lyrics:** a full-screen lyrics view, and long-press any line to share it as an image card.
 - **Music on your phone:** Library › Local plays the audio files stored on the phone (asks for permission the first time), and search finds them alongside your downloads.
 - **Fast playback:**
-  - Streams resolve in about 0.1 s (about 0.35 s for the first song after launch): the metadata calls NewPipe makes aren't needed for audio, and YouTube's visitor ID is reused instead of fetched twice per song.
+  - Finding a song's audio link takes a median of about 0.12–0.16 s (about 0.45 s for the first song after launch), measured from a PC over home broadband with the live benchmark (`YouTubeBenchmark`). It's faster because the metadata calls NewPipe makes aren't needed for audio, and YouTube's visitor ID is reused instead of fetched twice per song. Phone timings show in Settings › Playback diagnostics.
   - Resolving starts the moment you tap, in parallel with handing the queue to the player.
   - Songs already cached, prefetched or downloaded start straight from storage, with no YouTube request at all.
   - Seamless song changes: while a song plays, the next two are resolved and the whole next song is downloaded in the background (just its first 512 KB on Data saver), and the player buffers up to 5 minutes ahead, so it starts loading the next song before the current one ends.
@@ -65,7 +65,7 @@ Design: [ReGx — Music player (Figma)](https://www.figma.com/design/W5jcX945eQT
 | `playback` | `PlaybackService` (ExoPlayer + MediaLibrarySession for Android Auto; downloads → audio cache → YouTube), `Crossfader`, `AudioEffects`, `PlayerWidget`, `LibraryBrowser`, `YouTubeDataSource` (resolves and fetches YouTube streams the way NewPipe's player does), `Downloads` (Media3 DownloadManager and its service) and `PlayerConnection` (the MediaController exposed as a `StateFlow`) |
 | `ui` | Compose screens, components, theme tokens matching the Figma variables, and a small per-tab navigator |
 
-See [BUILD.md](BUILD.md) to build and install.
+See [INSTALL.md](INSTALL.md) to install, [BUILD.md](BUILD.md) to build, [CHANGELOG.md](CHANGELOG.md) for what changed and [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for current limits.
 
 Bundled fonts: Inter, Geist Mono, Manrope, Outfit, Plus Jakarta Sans and Space Grotesk, all under the SIL Open Font License 1.1 (see [licenses/](licenses)).
 

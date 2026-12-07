@@ -1,8 +1,9 @@
 # Keep line numbers for readable crash traces.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
-# kotlinx.serialization is only used through JsonElement trees (no @Serializable classes),
-# so no extra keep rules are needed for ReGx's own code.
+# kotlinx.serialization: ReGx's @Serializable classes (theme, queue, downloads, account cache)
+# are always used through their generated serializer() calls, never looked up by reflection,
+# so R8 may rename them and no extra keep rules are needed.
 
 ## NewPipe Extractor (YouTube Music) — rules taken from NewPipe's own proguard-rules.pro
 -keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }

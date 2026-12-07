@@ -17,7 +17,7 @@ Run these from `D:\away\tune`.
 ```
 
 - `app/build/outputs/apk/debug/app-debug.apk`: installs as `com.regx.app.debug`, next to the release build.
-- `app/build/outputs/apk/release/app-release.apk`: R8-minified, about 8.5 MB. Without a `keystore.properties`
+- `app/build/outputs/apk/release/app-release.apk`: R8-minified, about 8.8 MB. Without a `keystore.properties`
   file it is signed with the debug key, which is fine for testing but not for distribution.
   Release signing works the same way as in Pocket Browser's BUILD.md.
 
@@ -27,15 +27,21 @@ Run these from `D:\away\tune`.
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-These cover theme JSON (round trip, partial/unknown/out-of-range input, presets), the queue store, the LRC parser (timestamps, enhanced word timings, active line) and the
-YouTube helpers (video ids, thumbnails, audio choice).
+These cover theme JSON (round trip, partial/unknown/out-of-range input, presets keeping your layout), the queue
+store, the LRC parser, the YouTube helpers (video ids, thumbnails, audio choice, cache keys), the YouTube Music
+parser, and Spotify links, embed pages and song matching.
 
-`InnerTubeLiveCheck` checks the YouTube Music API parser against the real site (home, a playlist, an album), signed out.
-`YouTubeLiveCheck` talks to the real YouTube (search, album, stream resolving and fetching) and only runs when asked:
+Live checks run only with `REGX_LIVE=1`:
+- `YouTubeLiveCheck`: search, album, stream resolving and fetching.
+- `InnerTubeLiveCheck`: YouTube Music home, a playlist, an album and artist pages, signed out.
+- `YouTubeBenchmark`: resolve and first-byte timings (cold, warm, median and 90th percentile).
+- `SpotifyImportTest.liveImport`: reads a public Spotify playlist and matches it on YouTube Music.
 
 ```powershell
-$env:REGX_LIVE = '1'; .\gradlew.bat :app:testDebugUnitTest --tests com.regx.YouTubeLiveCheck
+$env:REGX_LIVE = '1'; .\gradlew.bat :app:testDebugUnitTest
 ```
+
+Lint: `.\gradlew.bat :app:lintRelease` (0 errors as of 0.6.0-alpha).
 
 ## Install on a phone
 

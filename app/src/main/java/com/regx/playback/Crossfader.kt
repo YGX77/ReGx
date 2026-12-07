@@ -33,6 +33,7 @@ class Crossfader(
     mediaSources: MediaSource.Factory,
 ) : Player.Listener {
     @Volatile var seconds: Int = 0
+        private set
 
     private val helper: ExoPlayer = ExoPlayer.Builder(context)
         .setMediaSourceFactory(mediaSources)
@@ -46,16 +47,33 @@ class Crossfader(
     private var fadingFrom: String? = null
     private var nextIndex = C.INDEX_UNSET
 
+    private var handoverAt = 0L
+
+    /**
+     * Runs only while it can matter: every 50 ms during a fade or hand-over, otherwise every
+     * 500 ms while playing with crossfade on; stops entirely when paused or crossfade is off.
+     */
     private val tick = object : Runnable {
         override fun run() {
             step()
-            handler.postDelayed(this, 50)
+            val busy = phase != Phase.IDLE
+            if (busy || (seconds > 0 && main.isPlaying)) handler.postDelayed(this, if (busy) 50 else 500)
         }
+    }
+
+    private fun wake() {
+        handler.removeCallbacks(tick)
+        handler.post(tick)
     }
 
     init {
         main.addListener(this)
-        handler.post(tick)
+    }
+
+    /** Seconds of overlap (0 = off). */
+    fun setSeconds(value: Int) {
+        seconds = value
+        if (value <= 0) cancel() else wake()
     }
 
     private fun fadeMs() = seconds * 1000L
@@ -71,7 +89,8 @@ class Crossfader(
                 main.volume = cos(p * PI / 2).toFloat()
                 helper.volume = sin(p * PI / 2).toFloat()
             }
-            Phase.HANDOVER -> {}
+            // The main player never caught up (network trouble): give the sound back to it.
+            Phase.HANDOVER -> if (android.os.SystemClock.elapsedRealtime() - handoverAt > 4_000) cancel()
         }
     }
 
@@ -102,11 +121,18 @@ class Crossfader(
         if (!ours || !helper.isPlaying) { cancel(); return }
         // Main is now on the next song: catch up with the helper silently, then swap.
         phase = Phase.HANDOVER
+        handoverAt = android.os.SystemClock.elapsedRealtime()
         main.volume = 0f
         main.seekTo(helper.currentPosition + 150)
     }
 
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        // Paused by the user, a call, unplugged headphones…: the helper must go quiet too.
+        if (!playWhenReady && phase != Phase.IDLE) cancel()
+    }
+
     override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (isPlaying) wake()
         when {
             phase == Phase.HANDOVER && isPlaying -> finish()
             phase == Phase.FADING && !isPlaying && main.playbackState != Player.STATE_ENDED && main.playbackState != Player.STATE_BUFFERING -> cancel()
@@ -134,6 +160,7 @@ class Crossfader(
     }
 
     private fun cancel() {
+        if (phase == Phase.IDLE) return
         main.volume = 1f
         stopHelper()
         phase = Phase.IDLE

@@ -2,6 +2,8 @@ package com.regx
 
 import android.content.Intent
 import android.os.Bundle
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -44,6 +46,17 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         if (intent?.action == ACTION_OPEN_PLAYER) nav.playerOpen = true
+        // "Play … on ReGx" from Google Assistant / the system: search and play.
+        if (intent?.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+            val query = intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty().trim()
+            val container = (application as ReGxApp).container
+            container.appScope.launch {
+                val results = if (query.isEmpty()) container.library.recent(30).first()
+                else runCatching { container.youtube.searchSongs(query) }.getOrDefault(emptyList())
+                if (results.isNotEmpty()) { container.player.play(results, 0); nav.playerOpen = true }
+            }
+            return
+        }
         // A Spotify playlist/album shared from the Spotify app (or opened as a link) → import it.
         val text = when (intent?.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
@@ -54,6 +67,8 @@ class MainActivity : ComponentActivity() {
             nav.playerOpen = false
             nav.select(com.regx.ui.Tab.LIBRARY)
             nav.push(com.regx.ui.Screen.SpotifyImport(text))
+        } else if (intent?.action == Intent.ACTION_SEND) {
+            android.widget.Toast.makeText(this, "ReGx can import Spotify playlist and album links", android.widget.Toast.LENGTH_LONG).show()
         }
     }
 

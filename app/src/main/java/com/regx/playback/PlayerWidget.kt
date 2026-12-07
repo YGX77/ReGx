@@ -1,4 +1,9 @@
+@file:OptIn(UnstableApi::class)
+
 package com.regx.playback
+
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager

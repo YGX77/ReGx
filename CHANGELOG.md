@@ -1,0 +1,77 @@
+# Changelog
+
+## 0.6.0-alpha (alpha 6)
+
+Compared with alpha 5. Version numbers start here: `versionName` 0.6.0-alpha, `versionCode` 6
+(alpha 1 to 5 were all 0.1.0 / 1). It installs over alpha 5 and keeps your library, downloads and themes.
+
+### New
+- **Import from Spotify:** paste a public Spotify playlist or album link (Library › + › Import from Spotify),
+  or share it from the Spotify app to ReGx. Each song is matched on YouTube Music by title, artists and length,
+  and live, remix and sped-up versions are rejected. The result is saved as a ReGx playlist and, if you're
+  signed in, optionally to your YouTube Music account too. No Spotify account or key is needed; Spotify only
+  shares the first 100 songs of a playlist this way.
+- **Artist pages:** top songs, albums, singles, videos, playlists and "Fans might also like", with Play, Shuffle
+  and artist radio. Open one from "Go to artist" in any song menu, or tap the artist's name in the player.
+- **Crossfade:** 0–12 s, in Settings › Sound. Songs overlap with an equal-power fade.
+- **Sound:** the phone's equalizer presets, bass boost and loudness boost (Settings › Sound).
+- **Home-screen widget:** cover, title, artist and previous / play-pause / next. Play continues your saved queue
+  even when ReGx isn't running.
+- **Android Auto:** browse Recently played, Liked songs, Downloads, Playlists and On this phone from the car,
+  plus voice search ("play … on ReGx", also from Google Assistant).
+- **Lyrics:** a full-screen view (the expand button on the lyrics), and long-press any line to share it as an
+  image card.
+- **Downloads:** a "Download on Wi-Fi only" switch (Library shows "waiting for Wi-Fi"), and "Save to phone as
+  file", which copies a downloaded song to Music/ReGx for other apps.
+- **Themes:** two new presets, Ocean and Rosé (10 in all).
+
+### Fixed
+- **Presets wiped your layout:** they now change only the look (colours, glass, fonts, player and bar styles).
+  Your Home sections, tabs, mini-player buttons, player layout, lyrics size and animations stay as they are.
+- **Glass tint stayed indigo** after you changed the accent colour. It now follows the accent; you can still pick
+  your own tint in Studio › Glass.
+- **Text over artwork colours was hard to read:** the background gradient and album headers are now toned down,
+  so a bright cover on a dark theme, or a dark cover on the light theme, no longer hides the text.
+- **Status-bar icons were invisible** on the light theme while the (always dark) player was open.
+
+### Fixed during the release audit
+- **Possible crash:** pressing play on the widget, a headset or the system media controls while ReGx wasn't
+  running could crash the playback service. Playback resumption is now handled: it continues the saved queue.
+- **Privacy:** any app on the phone could browse your library (history, likes) through the new Android Auto
+  support. Browsing is now limited to ReGx, the system and the car and assistant apps.
+- **Queue replaced:** after browsing a folder in Android Auto, tapping a single song in ReGx could replace the
+  queue with that whole folder.
+- **Crossfade:** pausing at the moment of the hand-over could leave the incoming song playing while the main
+  player was silent. Its timer no longer wakes the phone when crossfade is off or nothing is playing, and the
+  hand-over gives up after 4 s if the main player can't catch up.
+- **Diagnostics:** crossfade's hidden player no longer adds false entries to Playback diagnostics.
+- Lint errors in the new Android Auto and widget code (missing Media3 opt-in, wrong error constants, missing
+  voice-search intent filter). Lint now reports 0 errors.
+- Sharing text that isn't a Spotify link to ReGx now says what ReGx can import.
+
+### Speed (measured, not estimated)
+Live benchmark (`YouTubeBenchmark`), run 3 times from a Windows PC over home broadband, 16 songs per run:
+- Finding a song's audio link: median 124–162 ms, 90th percentile 158–213 ms, best case about 100 ms.
+- First song after launch (cold start): 428–465 ms.
+- First byte of audio after that: median 53–285 ms, 90th percentile 396–879 ms (varies with the network).
+
+These are PC numbers. On a phone, check Settings › Playback diagnostics. Earlier notes said "about 0.1 s"; that
+was the best case, not the typical one.
+
+## alpha 5
+Downloads for offline listening, phone music (Library › Local), faster starts (visitor ID reuse, resolving at
+tap time, cached and downloaded songs need no YouTube request), seamless song changes (whole next song preloaded,
+5-minute buffer), separate cache keys for Best and Data saver, Library, Home and Now Playing layout pass.
+
+## alpha 4
+Optional YouTube Music sign-in (library, personal Home shelves, two-way likes, add to your YouTube playlists);
+artwork shape setting fixed everywhere.
+
+## alpha 3
+Spotify-style redesign and the Customization Studio.
+
+## alpha 2
+YouTube Music only; playback timings and faster resolving; prefetching; queue restore.
+
+## alpha
+First build: phone files and the Internet Archive, lyrics-first player, Room library.

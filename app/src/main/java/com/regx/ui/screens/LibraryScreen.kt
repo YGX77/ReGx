@@ -80,6 +80,7 @@ fun LibraryScreen() {
     var grid by rememberSaveable { mutableStateOf(false) }
     var alphabetical by rememberSaveable { mutableStateOf(false) }
     val tab = cache.libraryTab
+    val waitingForWifi by env.container.downloads.waitingForNetwork.collectAsState()
     // Back clears a filter before leaving the tab.
     androidx.activity.compose.BackHandler(enabled = tab != -1) { cache.libraryTab = -1 }
 
@@ -140,7 +141,7 @@ fun LibraryScreen() {
         }
 
         when (tab) {
-            2 -> downloadsTab(env)
+            2 -> downloadsTab(env, waitingForWifi)
             3 -> localTab(env, perm, scanning)
             else -> {
                 item {
@@ -210,7 +211,7 @@ fun LibraryScreen() {
 }
 
 /** Downloaded songs (play offline), newest last, with progress for running downloads. */
-private fun androidx.compose.foundation.lazy.LazyListScope.downloadsTab(env: com.regx.ui.ScreenEnv) {
+private fun androidx.compose.foundation.lazy.LazyListScope.downloadsTab(env: com.regx.ui.ScreenEnv, waitingForWifi: Boolean) {
     val all = env.downloads.values.toList()
     val done = all.filter { it.status == com.regx.playback.Downloads.Status.DONE }.map { it.track }
     val pending = all.filter { it.status != com.regx.playback.Downloads.Status.DONE }
@@ -229,7 +230,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.downloadsTab(env: com
     }
     item {
         com.regx.ui.components.MonoLabel(
-            "${done.size} songs · ${formatBytes(all.sumOf { it.bytes })}" + if (pending.isNotEmpty()) " · ${pending.size} in progress" else "",
+            "${done.size} songs · ${formatBytes(all.sumOf { it.bytes })}" +
+                (if (pending.isNotEmpty()) " · ${pending.size} in progress" else "") +
+                (if (waitingForWifi) " · waiting for Wi-Fi" else ""),
             Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
