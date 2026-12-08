@@ -14,6 +14,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.border
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -70,22 +77,16 @@ fun SettingsScreen() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(env.contentPadding)) {
         when (page) {
-            null -> {
-                TopBar("Settings", onBack = { env.nav.back() })
-                StudioBanner { env.nav.push(com.regx.ui.Screen.Studio) }
-                Spacer(Modifier.height(8.dp))
-                CategoryRow(Icons.Rounded.AccountCircle, "YouTube Music account",
-                    if (account.signedIn) account.profile?.name ?: "Signed in" else "Not signed in") { page = "account" }
-                CategoryRow(Icons.Rounded.GraphicEq, "Playback and sound", listOf(
+            null -> SettingsHome(
+                accountSummary = if (account.signedIn) "Connected · ${account.profile?.name ?: "signed in"}" else "Not signed in",
+                playbackSummary = listOf(
                     if (s.audioQuality == AudioQuality.BEST) "Best quality" else "Data saver",
                     if (s.crossfadeSec > 0) "Crossfade ${s.crossfadeSec} s" else "No crossfade",
-                    if (s.autoplay) "Autoplay on" else "Autoplay off",
-                ).joinToString(" · ")) { page = "playback" }
-                CategoryRow(Icons.Rounded.DownloadForOffline, "Downloads",
-                    if (done.isEmpty()) "Nothing downloaded" else "${done.size} songs · ${"%.0f".format(done.sumOf { it.bytes } / 1048576.0)} MB") { page = "downloads" }
-                CategoryRow(Icons.Rounded.BatteryChargingFull, "Reliability", "Background playback and diagnostics") { page = "reliability" }
-                CategoryRow(Icons.Rounded.Info, "Setup and about", "ReGx ${BuildConfig.VERSION_NAME}") { page = "about" }
-            }
+                    if (s.autoplay) "Autoplay" else "No autoplay",
+                ).joinToString(" · "),
+                downloadsSummary = if (done.isEmpty()) "Nothing downloaded yet" else "${done.size} songs · ${"%.0f".format(done.sumOf { it.bytes } / 1048576.0)} MB",
+                onOpen = { page = it },
+            )
             "account" -> {
                 TopBar("YouTube Music account", onBack = { page = null })
                 AccountRow()
@@ -136,18 +137,110 @@ fun SettingsScreen() {
     }
 }
 
+private data class SettingRow(
+    val group: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val summary: String,
+    val keywords: String = "", val onClick: () -> Unit,
+)
+
+/**
+ * The main Settings page: the Studio banner, then compact rows in three groups (Account and
+ * playback, Appearance, Other). The search icon filters every row by name, summary and keywords.
+ */
+@Composable
+private fun SettingsHome(accountSummary: String, playbackSummary: String, downloadsSummary: String, onOpen: (String) -> Unit) {
+    val env = LocalScreenEnv.current
+    val c = ReGx.colors
+    val cfg = ReGx.config
+    val scope = rememberCoroutineScope()
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var cacheBytes by remember { mutableStateOf<Long?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { cacheBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { env.container.cacheBytes() } }
+
+    val themeName = com.regx.customization.Presets.all.firstOrNull { cfg == cfg.withLookOf(it.config) }?.name ?: "Custom"
+    val accentName = ACCENT_NAMES[cfg.appearance.accent.uppercase()] ?: cfg.appearance.accent.uppercase()
+    val fontSize = cfg.typography.scale.let { when { it < 0.95f -> "Small"; it < 1.05f -> "Normal"; it < 1.15f -> "Large"; else -> "Larger" } }
+    val rows = listOf(
+        SettingRow("Account and playback", Icons.Rounded.AccountCircle, "YouTube Music account", accountSummary, "sign in google login") { onOpen("account") },
+        SettingRow("Account and playback", Icons.Rounded.GraphicEq, "Playback and sound", playbackSummary, "quality crossfade equalizer eq bass loudness autoplay lyrics sleep timer") { onOpen("playback") },
+        SettingRow("Account and playback", Icons.Rounded.DownloadForOffline, "Downloads", downloadsSummary, "offline wifi storage") { onOpen("downloads") },
+        SettingRow("Account and playback", Icons.Rounded.BatteryChargingFull, "Reliability", "Background playback and diagnostics", "battery timings") { onOpen("reliability") },
+        SettingRow("Account and playback", Icons.Rounded.Info, "Setup and about", "ReGx ${BuildConfig.VERSION_NAME}", "version setup") { onOpen("about") },
+        SettingRow("Appearance", Icons.Rounded.DarkMode, "Theme", themeName, "preset dark light") { env.nav.push(com.regx.ui.Screen.StudioAt("themes")) },
+        SettingRow("Appearance", Icons.Rounded.Palette, "Accent colour", accentName, "color colour accent") { env.nav.push(com.regx.ui.Screen.StudioAt("APPEARANCE")) },
+        SettingRow("Appearance", Icons.Rounded.TextFields, "Font size", fontSize, "text typography font") { env.nav.push(com.regx.ui.Screen.StudioAt("TYPOGRAPHY")) },
+        SettingRow("Other", Icons.Rounded.DeleteSweep, "Clear cache",
+            cacheBytes?.let { "Free up space · ${formatSize(it)}" } ?: "Free up space", "storage space") { confirmClear = true },
+    )
+    val shown = if (query.isBlank()) rows else rows.filter { r -> listOf(r.title, r.summary, r.keywords, r.group).any { it.contains(query.trim(), ignoreCase = true) } }
+
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { if (searching) { searching = false; query = "" } else env.nav.back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = c.text) }
+        Text("Settings", style = ReGxType.heading, color = c.text, modifier = Modifier.weight(1f))
+        IconButton(onClick = { searching = !searching; if (!searching) query = "" }) { Icon(Icons.Rounded.Search, "Search settings", tint = c.text) }
+    }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    if (searching) {
+        com.regx.ui.components.SearchField(query, { query = it }, "Search settings", onSearch = {}, focusRequester = focus, modifier = Modifier.padding(vertical = 6.dp))
+        androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    }
+    if (query.isBlank()) StudioBanner { env.nav.push(com.regx.ui.Screen.Studio) }
+    shown.groupBy { it.group }.forEach { (group, list) ->
+        Text(group, style = ReGxType.label14.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = c.textMuted,
+            modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 8.dp))
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            list.forEach { r -> CategoryRow(r.icon, r.title, r.summary, r.onClick) }
+        }
+    }
+    if (shown.isEmpty()) Text("No setting matches “${query.trim()}”.", style = ReGxType.body14, color = c.textMuted, modifier = Modifier.padding(20.dp))
+    Spacer(Modifier.height(12.dp))
+
+    if (confirmClear) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmClear = false },
+        containerColor = c.surfaceStrong,
+        title = { Text("Clear cache?", style = ReGxType.label14, color = c.text) },
+        text = { Text("Removes saved audio, artwork and data that ReGx can fetch again. Your downloads, library and settings stay.", style = ReGxType.body14, color = c.textMuted) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                confirmClear = false
+                scope.launch {
+                    env.container.clearCache()
+                    cacheBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { env.container.cacheBytes() }
+                    env.toast("Cache cleared")
+                }
+            }) { Text("Clear", color = c.accent) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmClear = false }) { Text("Cancel", color = c.textMuted) } },
+    )
+}
+
+private val ACCENT_NAMES = mapOf(
+    "#8B5CF6" to "Purple", "#6D6FE3" to "Indigo", "#0A84FF" to "Blue", "#007AFF" to "Blue", "#3CC8C8" to "Teal",
+    "#1DB954" to "Green", "#FF7A59" to "Coral", "#F48FB1" to "Pink", "#FFD166" to "Yellow", "#B06DE3" to "Violet",
+    "#EDEDED" to "White", "#00E5C3" to "Mint", "#5B5DD6" to "Indigo", "#8385EA" to "Lavender",
+)
+
+private fun formatSize(b: Long): String = when {
+    b >= 1L shl 30 -> "%.1f GB".format(b / (1L shl 30).toDouble())
+    b >= 1L shl 20 -> "%.1f MB".format(b / (1L shl 20).toDouble())
+    else -> "${b / 1024} KB"
+}
+
 /** One category on the main Settings page: icon, name, a one-line summary of its state. */
 @Composable
 private fun CategoryRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, summary: String, onClick: () -> Unit) {
     val c = ReGx.colors
-    Row(Modifier.fillMaxWidth().tappable(onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(com.regx.ui.theme.ReGxShapes.md).background(c.surface), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = c.text, modifier = Modifier.size(22.dp))
-        }
-        Spacer(Modifier.width(14.dp))
+    Row(
+        Modifier.fillMaxWidth().clip(com.regx.ui.theme.ReGxShapes.lg).background(c.surface).tappable(onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = c.text, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = ReGxType.label14, color = c.text)
-            Text(summary, style = ReGxType.body14, color = c.textMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(title, style = ReGxType.label14.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = c.text)
+            Text(summary, style = ReGxType.meta, color = c.textMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.textDim)
     }
@@ -308,18 +401,20 @@ private fun DownloadsRow() {
 @Composable
 private fun StudioBanner(onOpen: () -> Unit) {
     val c = ReGx.colors
+    val shape = com.regx.ui.theme.ReGxShapes.lg
     Row(
-        Modifier.padding(16.dp).fillMaxWidth()
-            .clip(com.regx.ui.theme.ReGxShapes.lg)
-            .background(c.accent)
-            .tappable(onOpen)
-            .padding(20.dp),
+        Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(shape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(lerp(c.accent, Color.Black, 0.15f), lerp(c.accent, Color.Black, 0.55f))))
+            .border(1.dp, c.accent.copy(alpha = 0.5f), shape)
+            .tappable(onOpen).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(Icons.Rounded.Palette, null, tint = Color.White, modifier = Modifier.size(32.dp))
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text("Customization Studio", style = ReGxType.heading, color = c.onAccent)
-            Text("Themes, colours, glass, layouts, motion and fonts. Make ReGx yours.", style = ReGxType.body14, color = c.onAccent.copy(alpha = 0.85f))
+            Text("Customization Studio", style = ReGxType.label14.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = ReGxType.body16.fontSize), color = Color.White)
+            Text("Themes, colours, glass, layouts and more", style = ReGxType.meta, color = Color.White.copy(alpha = 0.8f))
         }
-        Icon(Icons.Rounded.Palette, null, tint = c.onAccent, modifier = Modifier.size(36.dp))
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White)
     }
 }

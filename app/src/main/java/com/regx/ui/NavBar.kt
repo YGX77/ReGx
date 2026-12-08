@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -69,29 +70,28 @@ fun NavBar(cfg: NavigationConfig, selected: Tab, onSelect: (Tab) -> Unit) {
         cfg.visibleTabs.forEach { navTab ->
             val tab = navTab.toTab()
             val active = selected == tab
-            val tint by animateColorAsState(if (active) c.accent else c.textDim, motion.tween(220), label = "navTint")
+            val tint by animateColorAsState(if (active) c.accent else c.textMuted, motion.tween(220), label = "navTint")
             val showLabel = cfg.labels == NavLabels.ALWAYS || (cfg.labels == NavLabels.ACTIVE && active)
             Box(Modifier.weight(1f).height(cfg.height.dp).tappable({ onSelect(tab) }), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // Pill indicator: one tinted capsule around the icon and its label together.
+                val pillAlpha by animateFloatAsState(if (active && cfg.indicator == NavIndicator.PILL) 1f else 0f, motion.tween(220), label = "pill")
+                Column(
+                    Modifier.clip(ReGxShapes.lg).background(c.accentSubtle.copy(alpha = c.accentSubtle.alpha * pillAlpha))
+                        .padding(horizontal = 18.dp, vertical = if (showLabel) 5.dp else 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     Box(contentAlignment = Alignment.Center) {
-                        when (cfg.indicator) {
-                            NavIndicator.PILL -> {
-                                val w by animateDpAsState(if (active) 64.dp else 32.dp, motion.spring(), label = "pill")
-                                Box(Modifier.width(w).height(32.dp).clip(ReGxShapes.lg).background(if (active) c.accentSubtle else Color.Transparent))
-                            }
-                            NavIndicator.GLOW -> {
-                                val a by animateFloatAsState(if (active) 1f else 0f, motion.tween(300), label = "glow")
-                                Box(Modifier.size(56.dp).background(Brush.radialGradient(listOf(c.accent.copy(alpha = 0.38f * a), Color.Transparent))))
-                            }
-                            else -> Box(Modifier.size(32.dp))
+                        if (cfg.indicator == NavIndicator.GLOW) {
+                            val a by animateFloatAsState(if (active) 1f else 0f, motion.tween(300), label = "glow")
+                            Box(Modifier.size(56.dp).background(Brush.radialGradient(listOf(c.accent.copy(alpha = 0.38f * a), Color.Transparent))))
                         }
                         Icon(navIcon(navTab, cfg.icons, active), navTab.label, tint = tint, modifier = Modifier.size(24.dp))
                     }
-                    if (showLabel) Text(navTab.label, style = ReGxType.caption, color = tint)
+                    if (showLabel) Text(navTab.label, style = ReGxType.caption.copy(fontSize = ReGxType.caption.fontSize * 1.08f), color = tint)
                     when (cfg.indicator) {
                         NavIndicator.DOT -> Box(Modifier.size(5.dp).clip(CircleShape).background(if (active) c.accent else Color.Transparent))
                         NavIndicator.UNDERLINE -> Box(Modifier.width(22.dp).height(2.dp).clip(ReGxShapes.full).background(if (active) c.accent else Color.Transparent))
-                        else -> if (!showLabel) Spacer(Modifier.height(0.dp))
+                        else -> Unit
                     }
                 }
             }

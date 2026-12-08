@@ -22,6 +22,8 @@ sealed interface Screen {
     data object Settings : Screen
     data object Diagnostics : Screen
     data object Studio : Screen
+    /** The Studio opened straight at one page ("themes", or a StudioSection name). */
+    data class StudioAt(val page: String) : Screen
     data object SignIn : Screen
     data class Genre(val genre: com.regx.ui.screens.Genre) : Screen
     /** Import a Spotify playlist or album (optionally with a link shared into ReGx). */

@@ -183,8 +183,8 @@ fun MiniPlayer(
                 val inset = if (layout == MiniLayout.BAR) 0.dp else (m.cornerRadius / 2).coerceAtMost(12).dp
                 BoxWithConstraints(
                     Modifier.align(if (m.progress == ProgressStyle.LINE_TOP) Alignment.TopCenter else Alignment.BottomCenter)
-                        .padding(horizontal = inset).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(ink.copy(alpha = 0.2f))
-                ) { Box(Modifier.width(maxWidth * progress).fillMaxHeight().background(ink)) }
+                        .padding(horizontal = inset).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(ink.copy(alpha = 0.12f))
+                ) { Box(Modifier.width(maxWidth * progress).fillMaxHeight().background(c.accent)) }
             }
             else -> Unit
         }

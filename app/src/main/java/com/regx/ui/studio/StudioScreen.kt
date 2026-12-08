@@ -158,13 +158,15 @@ private fun StudioSection.blurb(): String = when (this) {
  * after); each category page keeps a live preview pinned above its controls.
  */
 @Composable
-fun StudioScreen() {
-    var page by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = page != null) { page = null }
+fun StudioScreen(initialPage: String? = null) {
+    var page by rememberSaveable { mutableStateOf(initialPage) }
+    // Opened at a page from Settings: Back leaves the Studio from there instead of going to its home.
+    BackHandler(enabled = page != null && page != initialPage) { page = null }
+    val env = LocalScreenEnv.current
     when (val p = page) {
         null -> StudioHome(onOpen = { page = it })
-        "themes" -> ThemesPage(onBack = { page = null })
-        else -> CategoryPage(StudioSection.valueOf(p), onBack = { page = null })
+        "themes" -> ThemesPage(onBack = { if (initialPage != null) env.nav.back() else page = null })
+        else -> CategoryPage(StudioSection.valueOf(p), onBack = { if (initialPage != null) env.nav.back() else page = null })
     }
 }
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased: redesign of Home, Settings and Library
+- **New default look, ReGx Cinema:** deep purple-black backgrounds, a violet accent (#8B5CF6) and rounder corners.
+  Installs from earlier versions switch to it once (your layout choices are kept); the old look is the
+  "ReGx Classic" preset in Studio › Themes.
+- **Home:** the ReGx wordmark with Search and Settings; a greeting card that continues where you left off; "Your music"
+  as tall poster cards (Liked Songs, your playlists, saved albums, mixes) with song counts; Recently played as
+  square cards with "See all"; Quick picks as a vertical list with Play all and an add-to-queue button on each song.
+- **Settings:** a back arrow, title and search (filters every setting); the Studio banner; compact rows in three
+  groups: Account and playback (account, playback and sound, downloads, reliability, setup and about),
+  Appearance (theme, accent colour and font size, each opening the right Studio page) and Other (clear cache, with
+  the space it frees).
+- **Library:** title and +; category chips; a search field and a sort and view menu (recently added or A–Z, grid or
+  list); Liked Songs, Downloads, On this phone and History as four equal tiles with counts; every playlist and album
+  in a two-column grid with a count heading. Search also filters the Downloaded and Local tabs.
+- **Mini player:** a floating card with previous, play/pause and next, and an accent progress line.
+- **Tab bar:** labels on every tab; the selected tab sits in a tinted capsule with its label.
+- "See all" links have a chevron.
+
 ## 0.8.2-alpha
 - **Labels without the template look:** small metadata ("Playlist · 24 songs", "Recent searches", "Next") is
   sentence case in the UI font instead of forced capitals in a monospaced face. Mono stays only for durations and

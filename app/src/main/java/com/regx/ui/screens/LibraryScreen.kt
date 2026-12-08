@@ -1,6 +1,12 @@
 package com.regx.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,7 +83,8 @@ fun LibraryScreen() {
     val playlists by lib.playlists.collectAsState(emptyList())
     val saved by lib.savedAlbums.collectAsState(emptyList())
     var newPlaylist by remember { mutableStateOf(false) }
-    var grid by rememberSaveable { mutableStateOf(false) }
+    var grid by rememberSaveable { mutableStateOf(true) }
+    var query by rememberSaveable { mutableStateOf("") }
     var alphabetical by rememberSaveable { mutableStateOf(false) }
     val tab = cache.libraryTab
     val waitingForWifi by env.container.downloads.waitingForNetwork.collectAsState()
@@ -115,9 +122,14 @@ fun LibraryScreen() {
     val downloaded = env.downloads.values.count { it.status == com.regx.playback.Downloads.Status.DONE }
     val downloading = env.downloads.size - downloaded
 
+    val q = query.trim()
+    val visible = if (q.isEmpty()) items else items.filter { it.title.contains(q, true) || it.subtitle.contains(q, true) }
+    val localCount = cache.localTracks?.size
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = env.contentPadding) {
+        // Title and add.
         item {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Your Library", style = ReGxType.title, color = c.text, modifier = Modifier.weight(1f))
                 Box {
                     var addMenu by remember { mutableStateOf(false) }
@@ -131,56 +143,82 @@ fun LibraryScreen() {
                 }
             }
         }
+        // Category chips (tap the selected one again, or Back, for everything).
+        item { TagRow(listOf("Playlists", "Albums", "Downloaded", "Local"), tab, { cache.libraryTab = if (it == tab) -1 else it }, Modifier.padding(bottom = 10.dp)) }
+        // Search and the sort / view menu.
         item {
-            TagRow(listOf("Playlists", "Albums", "Downloaded", "Local"), tab, { cache.libraryTab = if (it == tab) -1 else it }, Modifier.padding(bottom = 4.dp))
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f).height(48.dp).clip(com.regx.ui.theme.ReGxShapes.full).background(c.surface).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Search, null, tint = c.textMuted, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (query.isEmpty()) Text("Search in your library", style = ReGxType.body14, color = c.textMuted)
+                        androidx.compose.foundation.text.BasicTextField(
+                            query, { query = it }, singleLine = true,
+                            textStyle = ReGxType.body14.copy(color = c.text),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Close, "Clear search", tint = c.textMuted, modifier = Modifier.size(18.dp)) }
+                }
+                Box {
+                    var sortMenu by remember { mutableStateOf(false) }
+                    IconButton(onClick = { sortMenu = true }) { Icon(Icons.Rounded.Tune, "Sort and view", tint = c.text) }
+                    androidx.compose.material3.DropdownMenu(sortMenu, { sortMenu = false }, shape = com.regx.ui.theme.ReGxShapes.md, containerColor = c.surfaceStrong) {
+                        @Composable
+                        fun choice(label: String, selected: Boolean, act: () -> Unit) = androidx.compose.material3.DropdownMenuItem(
+                            { Text(label, style = ReGxType.label14, color = if (selected) c.accent else c.text) }, { sortMenu = false; act() },
+                            trailingIcon = { if (selected) Icon(Icons.Rounded.Check, null, tint = c.accent) },
+                        )
+                        choice("Recently added", !alphabetical) { alphabetical = false }
+                        choice("Alphabetical", alphabetical) { alphabetical = true }
+                        androidx.compose.material3.HorizontalDivider(color = c.border)
+                        choice("Grid", grid) { grid = true }
+                        choice("List", !grid) { grid = false }
+                    }
+                }
+            }
         }
 
         when (tab) {
-            2 -> downloadsTab(env, waitingForWifi)
-            3 -> localTab(env, perm, scanning)
+            2 -> downloadsTab(env, waitingForWifi, q)
+            3 -> localTab(env, perm, scanning, q)
             else -> {
-                item {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.tappable({ alphabetical = !alphabetical }), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Rounded.SwapVert, null, tint = c.textMuted, modifier = Modifier.size(16.dp))
-                            Text(if (alphabetical) "Alphabetical" else "Recents", style = ReGxType.label13, color = c.textMuted)
+                // Your collections, as four equal tiles.
+                if (q.isEmpty() && (tab == -1 || tab == 0)) item("pins") {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            PinTile(Icons.Rounded.Favorite, "Liked Songs", "${env.likedIds.size} songs", Modifier.weight(1f)) { env.nav.push(Screen.Liked) }
+                            PinTile(Icons.Rounded.DownloadForOffline, "Downloads", if (downloading > 0) "$downloaded songs · $downloading downloading" else "$downloaded songs", Modifier.weight(1f)) { cache.libraryTab = 2 }
                         }
-                        Spacer(Modifier.weight(1f))
-                        IconButton(onClick = { grid = !grid }) {
-                            Icon(if (grid) Icons.AutoMirrored.Rounded.List else Icons.Rounded.GridView, if (grid) "List view" else "Grid view", tint = c.textMuted)
-                        }
-                    }
-                }
-                // Pinned: your collections that aren't playlists or albums.
-                if (tab == 0) item("pin-liked") {
-                    ListRow("Liked Songs", "Playlist · ${env.likedIds.size} songs", null, { env.nav.push(Screen.Liked) }, solidArt = true, artIcon = Icons.Rounded.Favorite, artSize = 64.dp)
-                }
-                // Pinned collections as a compact 2x2 grid instead of four tall rows.
-                if (tab == -1) item("pins") {
-                    val localCount = cache.localTracks?.size
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            com.regx.ui.components.QuickTile("Liked Songs", null, { env.nav.push(Screen.Liked) }, Modifier.weight(1f), solid = true, icon = Icons.Rounded.Favorite)
-                            com.regx.ui.components.QuickTile(if (downloading > 0) "Downloads · $downloading" else "Downloads", null, { cache.libraryTab = 2 }, Modifier.weight(1f), icon = Icons.Rounded.DownloadForOffline)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            com.regx.ui.components.QuickTile(if (localCount != null && localCount > 0) "On this phone · $localCount" else "On this phone", null, { cache.libraryTab = 3 }, Modifier.weight(1f), icon = Icons.Rounded.PhoneAndroid)
-                            com.regx.ui.components.QuickTile("History", null, { env.nav.push(Screen.History) }, Modifier.weight(1f), icon = Icons.Rounded.History)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            PinTile(Icons.Rounded.PhoneAndroid, "On this phone", if (localCount != null) "$localCount songs" else "Music files", Modifier.weight(1f)) { cache.libraryTab = 3 }
+                            PinTile(Icons.Rounded.History, "History", "Recently played", Modifier.weight(1f)) { env.nav.push(Screen.History) }
                         }
                     }
                 }
-                if (items.isNotEmpty()) item { Spacer(Modifier.height(4.dp)) }
+                // Everything else: a heading with the count, then a balanced two-column grid (or a list).
+                if (visible.isNotEmpty()) item("all-h") {
+                    val label = when (tab) { 0 -> "Playlists"; 1 -> "Albums"; else -> "Playlists and albums" }
+                    Text("$label · ${visible.size}", style = ReGxType.heading, color = c.text, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp))
+                }
                 if (grid) {
-                    items(items.chunked(2), key = { it.first().key }) { row ->
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            row.forEach { i -> Box(Modifier.weight(1f)) { AlbumCard(i.title, i.subtitle, i.art, i.open, width = 168.dp) } }
+                    items(visible.chunked(2), key = { it.first().key }) { row ->
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { i -> GridCell(i, Modifier.weight(1f)) }
                             if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
-                } else items(items, key = { it.key }) { i -> ListRow(i.title, i.subtitle, i.art, i.open, artSize = 64.dp) }
-                // Nothing saved yet: say what will appear here and offer the two ways to start.
-                if (items.isEmpty() && tab == -1) item {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                } else items(visible, key = { it.key }) { i -> ListRow(i.title, i.subtitle, i.art, i.open, artSize = 56.dp) }
+                if (q.isNotEmpty() && visible.isEmpty()) item {
+                    Text("Nothing in your library matches “$q”.", style = ReGxType.body14, color = c.textMuted, modifier = Modifier.padding(20.dp))
+                }
+                if (q.isEmpty() && items.isEmpty() && tab == -1) item {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("No playlists yet", style = ReGxType.subhead, color = c.text)
                         Text("Your playlists and saved albums will appear here.", style = ReGxType.body14, color = c.textMuted)
                         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -189,13 +227,13 @@ fun LibraryScreen() {
                         }
                     }
                 }
-                if (items.isEmpty() && tab != -1) item {
+                if (q.isEmpty() && items.isEmpty() && tab != -1) item {
                     if (tab == 0) EmptyState("No playlists yet", "Long-press any song and choose “Add to playlist”, make one now, or import one from Spotify with +.", "New playlist" to { newPlaylist = true })
                     else EmptyState("No saved albums", "Tap the heart on an album or playlist page to keep it here.")
                 }
                 if (account.status == com.regx.account.YouTubeAccount.Status.SIGNED_OUT && playlists.isEmpty() && saved.isEmpty()) item {
                     Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth().clip(com.regx.ui.theme.ReGxShapes.lg).background(c.surface).padding(16.dp),
+                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth().clip(com.regx.ui.theme.ReGxShapes.lg).background(c.surface).padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("Sign in to see your YouTube Music playlists.", style = ReGxType.body14, color = c.textMuted, modifier = Modifier.weight(1f))
@@ -215,8 +253,39 @@ fun LibraryScreen() {
 }
 
 /** Downloaded songs (play offline), newest last, with progress for running downloads. */
-private fun androidx.compose.foundation.lazy.LazyListScope.downloadsTab(env: com.regx.ui.ScreenEnv, waitingForWifi: Boolean) {
-    val all = env.downloads.values.toList()
+/** A collection tile: big accent icon, name, count. */
+@Composable
+private fun PinTile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, meta: String, modifier: Modifier, onClick: () -> Unit) {
+    val c = ReGx.colors
+    val shape = com.regx.ui.theme.ReGxShapes.lg
+    Column(
+        modifier.height(124.dp).clip(shape).background(c.surface).border(1.dp, c.accent.copy(alpha = 0.22f), shape).tappable(onClick).padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, null, tint = c.accent, modifier = Modifier.size(34.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(title, style = ReGxType.label14.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = c.text, maxLines = 1)
+        Text(meta, style = ReGxType.meta, color = c.textMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+/** A playlist or album in the grid: square cover, title, one line of detail. */
+@Composable
+private fun GridCell(i: LibItem, modifier: Modifier) {
+    val c = ReGx.colors
+    Column(modifier.tappable(i.open), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            com.regx.ui.components.Artwork(i.art, i.title, Modifier.fillMaxSize(), com.regx.ui.theme.ReGxShapes.lg, maxWidth)
+        }
+        Column {
+            Text(i.title, style = ReGxType.label14.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(i.subtitle, style = ReGxType.meta, color = c.textMuted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.downloadsTab(env: com.regx.ui.ScreenEnv, waitingForWifi: Boolean, query: String) {
+    val all = env.downloads.values.toList().filter { query.isEmpty() || it.track.title.contains(query, true) || it.track.artist.contains(query, true) }
     val done = all.filter { it.status == com.regx.playback.Downloads.Status.DONE }.map { it.track }
     val pending = all.filter { it.status != com.regx.playback.Downloads.Status.DONE }
     if (all.isEmpty()) {
@@ -254,12 +323,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.downloadsTab(env: com
 }
 
 /** Music files stored on the phone. */
-private fun androidx.compose.foundation.lazy.LazyListScope.localTab(env: com.regx.ui.ScreenEnv, perm: com.regx.ui.PermissionState, scanning: Boolean) {
+private fun androidx.compose.foundation.lazy.LazyListScope.localTab(env: com.regx.ui.ScreenEnv, perm: com.regx.ui.PermissionState, scanning: Boolean, query: String) {
     if (!perm.granted) {
         item { EmptyState("Music on this phone", "ReGx needs permission to read the music files stored on this phone.", "Allow access" to { perm.request() }) }
         return
     }
-    val tracks = env.cache.localTracks.orEmpty()
+    val tracks = env.cache.localTracks.orEmpty().filter { query.isEmpty() || it.title.contains(query, true) || it.artist.contains(query, true) || it.album?.contains(query, true) == true }
     item {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (tracks.isNotEmpty()) {

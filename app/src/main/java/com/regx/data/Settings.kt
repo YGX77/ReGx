@@ -29,6 +29,8 @@ data class Settings(
     val loudnessBoost: Int = 0,
     /** The first-run setup has been finished or skipped. */
     val setupDone: Boolean = false,
+    /** The 0.9 Cinema look has been applied once to this install. */
+    val cinemaApplied: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore("settings")
@@ -44,6 +46,7 @@ class SettingsRepository(private val context: Context) {
     private val kBass = intPreferencesKey("bass_boost")
     private val kLoud = intPreferencesKey("loudness_boost")
     private val kSetup = booleanPreferencesKey("setup_done")
+    private val kCinema = booleanPreferencesKey("cinema_applied")
 
     val settings: Flow<Settings> = context.dataStore.data.map { p ->
         Settings(
@@ -57,6 +60,7 @@ class SettingsRepository(private val context: Context) {
             bassBoost = (p[kBass] ?: 0).coerceIn(0, 1000),
             loudnessBoost = (p[kLoud] ?: 0).coerceIn(0, 1000),
             setupDone = p[kSetup] ?: false,
+            cinemaApplied = p[kCinema] ?: false,
         )
     }
 
@@ -68,6 +72,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setEqEnabled(v: Boolean) = context.dataStore.edit { it[kEqOn] = v }
     suspend fun setEqPreset(name: String) = context.dataStore.edit { it[kEqPreset] = name }
     suspend fun setBassBoost(v: Int) = context.dataStore.edit { it[kBass] = v.coerceIn(0, 1000) }
+    suspend fun setCinemaApplied(v: Boolean) = context.dataStore.edit { it[kCinema] = v }
     suspend fun setSetupDone(v: Boolean) = context.dataStore.edit { it[kSetup] = v }
     suspend fun setLoudnessBoost(v: Int) = context.dataStore.edit { it[kLoud] = v.coerceIn(0, 1000) }
 }

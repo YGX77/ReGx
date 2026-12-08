@@ -17,6 +17,7 @@ import com.regx.playback.PlayerConnection
 import com.regx.playback.QueueStore
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +85,22 @@ class AppContainer(val app: Application) {
         }
     }
 
+    /** Space used by caches that can be rebuilt: streamed audio, artwork and HTTP responses (not downloads). */
+    fun cacheBytes(): Long =
+        runCatching { mediaCache.cacheSpace }.getOrDefault(0) +
+            runCatching { coil3.SingletonImageLoader.get(app).diskCache?.size ?: 0 }.getOrDefault(0) +
+            runCatching { http.cache?.size() ?: 0 }.getOrDefault(0)
+
+    /** Empties those caches (never downloads). The song that is playing keeps its cached audio. */
+    suspend fun clearCache() = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val playing = player.state.value.current?.streamUri?.let { com.regx.source.youtube.YouTubeParsing.videoId(it) }
+        runCatching { mediaCache.keys.toList().filter { playing == null || !it.contains(playing) }.forEach(mediaCache::removeResource) }
+        runCatching { coil3.SingletonImageLoader.get(app).diskCache?.clear() }
+        runCatching { coil3.SingletonImageLoader.get(app).memoryCache?.clear() }
+        runCatching { http.cache?.evictAll() }
+        Unit
+    }
+
     /** Like/unlike in ReGx, and on YouTube Music when signed in (YouTube songs only). */
     fun setLiked(track: com.regx.model.Track, liked: Boolean, onSyncFailed: () -> Unit = {}) {
         appScope.launch {
@@ -100,6 +117,23 @@ class AppContainer(val app: Application) {
         // Pull library, home and likes from YouTube Music (no-op when signed out or synced recently).
         account.sync()
         downloads.init()
+        // 0.9 redesign: switch this install to the Cinema look once (layout choices kept; the old
+        // look stays available as the "ReGx Classic" preset).
+        appScope.launch {
+            if (!settings.settings.first().cinemaApplied) {
+                customization.update { cfg ->
+                    val d = com.regx.customization.ThemeConfig()
+                    cfg.withLookOf(d).copy(
+                        miniPlayer = cfg.miniPlayer.copy(
+                            layout = d.miniPlayer.layout, showPrevious = true, showLike = false, color = d.miniPlayer.color,
+                            height = d.miniPlayer.height, margin = d.miniPlayer.margin, cornerRadius = d.miniPlayer.cornerRadius, artSize = d.miniPlayer.artSize,
+                        ),
+                        navigation = cfg.navigation.copy(labels = d.navigation.labels, indicator = d.navigation.indicator, background = d.navigation.background),
+                    )
+                }
+                settings.setCinemaApplied(true)
+            }
+        }
         appScope.launch { settings.settings.map { it.wifiOnlyDownloads }.distinctUntilChanged().collect { downloads.setWifiOnly(it) } }
     }
 }

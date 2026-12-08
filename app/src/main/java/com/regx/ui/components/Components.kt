@@ -43,6 +43,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.CircularProgressIndicator
@@ -394,10 +395,13 @@ fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = 
             // A quiet line under the title (no shouty mono eyebrow above it).
             if (subtitle != null) Text(subtitle, style = ReGxType.body14, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (action != null) Text(
-            action, style = ReGxType.label14, color = c.accent,
-            modifier = Modifier.clip(ReGxShapes.sm).clickable(onClick = onAction).padding(horizontal = 8.dp, vertical = 6.dp),
-        )
+        if (action != null) Row(
+            Modifier.clip(ReGxShapes.sm).clickable(onClick = onAction).padding(start = 8.dp, end = 2.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(action, style = ReGxType.label14, color = c.accent)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.accent, modifier = Modifier.size(18.dp))
+        }
     }
 }
 

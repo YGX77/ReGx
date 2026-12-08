@@ -65,15 +65,16 @@ data class ThemeConfig(
 
 // ---- Appearance -------------------------------------------------------------------------------
 
-@Serializable enum class BaseTheme { DARK, OLED, AMOLED, LIGHT, CUSTOM }
+/** CINEMA: deep purple-black, ReGx's default dark look. */
+@Serializable enum class BaseTheme { CINEMA, DARK, OLED, AMOLED, LIGHT, CUSTOM }
 
 /** Where the gradient behind screens takes its colour from. */
 @Serializable enum class GradientSource { ARTWORK, ACCENT, CUSTOM }
 
 @Serializable
 data class Appearance(
-    val base: BaseTheme = BaseTheme.DARK,
-    val accent: String = "#6D6FE3",
+    val base: BaseTheme = BaseTheme.CINEMA,
+    val accent: String = "#8B5CF6",
     /** The accent follows the current song's artwork. */
     val dynamicAccent: Boolean = false,
     /** Artwork colours tint the player, mini player and album headers. */
@@ -81,18 +82,18 @@ data class Appearance(
     /** Background when [base] is CUSTOM. */
     val customBackground: String = "#12101C",
     val gradient: Boolean = true,
-    val gradientSource: GradientSource = GradientSource.ARTWORK,
+    val gradientSource: GradientSource = GradientSource.ACCENT,
     val gradientColor: String = "#3A3A9E",
     val gradientSecondColor: String = "#000000",
     /** 0 = invisible, 1 = strong. */
-    val gradientStrength: Float = 0.55f,
+    val gradientStrength: Float = 0.3f,
     /** Degrees; 180 = top to bottom. */
     val gradientAngle: Int = 180,
     /** Multiplies every corner radius (0 = square, 1 = default, 1.6 = very round). */
-    val cornerScale: Float = 1f,
+    val cornerScale: Float = 1.2f,
 ) {
     fun sanitized() = copy(
-        accent = ColorHex.normalize(accent, "#6D6FE3"),
+        accent = ColorHex.normalize(accent, "#8B5CF6"),
         customBackground = ColorHex.normalize(customBackground, "#12101C"),
         gradientColor = ColorHex.normalize(gradientColor, "#3A3A9E"),
         gradientSecondColor = ColorHex.normalize(gradientSecondColor, "#000000"),
@@ -199,18 +200,18 @@ data class HomeConfig(
 data class MiniPlayerConfig(
     val layout: MiniLayout = MiniLayout.FLOATING,
     val artPosition: ArtPosition = ArtPosition.LEFT,
-    val artSize: Int = 44,
+    val artSize: Int = 48,
     val artShape: ArtShape = ArtShape.ROUNDED,
-    val showPrevious: Boolean = false,
+    val showPrevious: Boolean = true,
     val showPlayPause: Boolean = true,
     val showNext: Boolean = true,
-    val showLike: Boolean = true,
+    val showLike: Boolean = false,
     val progress: ProgressStyle = ProgressStyle.LINE_BOTTOM,
-    val color: MiniColor = MiniColor.ARTWORK,
-    val height: Int = 62,
+    val color: MiniColor = MiniColor.SURFACE,
+    val height: Int = 64,
     /** Gap to the screen edges (FLOATING and PILL). */
-    val margin: Int = 8,
-    val cornerRadius: Int = 14,
+    val margin: Int = 12,
+    val cornerRadius: Int = 16,
     val swipeGestures: Boolean = true,
 ) {
     fun sanitized() = copy(
@@ -274,9 +275,9 @@ data class NavigationConfig(
     val hidden: Set<NavTab> = emptySet(),
     val icons: IconStyle = IconStyle.ROUNDED,
     /** The selected tab shows its name, so the bar is never just three unlabelled icons. */
-    val labels: NavLabels = NavLabels.ACTIVE,
+    val labels: NavLabels = NavLabels.ALWAYS,
     val indicator: NavIndicator = NavIndicator.PILL,
-    val background: NavBackground = NavBackground.GRADIENT_FADE,
+    val background: NavBackground = NavBackground.SOLID,
     val height: Int = 64,
 ) {
     val visibleTabs: List<NavTab> get() = order.filter { it !in hidden }

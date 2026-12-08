@@ -4,7 +4,17 @@ package com.regx.customization
 data class Preset(val id: String, val name: String, val description: String, val config: ThemeConfig)
 
 object Presets {
-    val regx = Preset("regx", "ReGx", "Indigo, artwork colours, glass bars. The default.", ThemeConfig())
+    val regx = Preset("regx", "ReGx Cinema", "Deep purple-black, violet accent, floating player. The default.", ThemeConfig())
+
+    /** The look before 0.9: indigo on neutral dark, artwork-coloured backgrounds. */
+    val classic = Preset(
+        "classic", "ReGx Classic", "Indigo on neutral dark, artwork colours, glass bars.",
+        ThemeConfig(
+            appearance = Appearance(base = BaseTheme.DARK, accent = "#6D6FE3", gradientSource = GradientSource.ARTWORK, gradientStrength = 0.55f, cornerScale = 1f),
+            miniPlayer = MiniPlayerConfig(color = MiniColor.ARTWORK, cornerRadius = 14),
+            navigation = NavigationConfig(background = NavBackground.GRADIENT_FADE),
+        ),
+    )
 
     val amoled = Preset(
         "amoled", "AMOLED Black", "Pure black for OLED screens, colour only where it counts.",
@@ -18,7 +28,7 @@ object Presets {
     val midnightGlass = Preset(
         "midnight", "Midnight Glass", "Heavy frosted glass over deep indigo.",
         ThemeConfig(
-            appearance = Appearance(gradientSource = GradientSource.ACCENT, gradientStrength = 0.85f, cornerScale = 1.25f),
+            appearance = Appearance(base = BaseTheme.DARK, accent = "#6D6FE3", gradientSource = GradientSource.ACCENT, gradientStrength = 0.85f, cornerScale = 1.25f),
             glass = Glass(
                 intensity = 1.6f, tintStrength = 0.18f, borderOpacity = 0.16f,
                 cards = SurfaceGlass(blur = true, blurRadius = 20f, opacity = 0.55f),
@@ -32,7 +42,7 @@ object Presets {
     val artwork = Preset(
         "artwork", "Artwork", "Every colour follows the song that is playing.",
         ThemeConfig(
-            appearance = Appearance(dynamicAccent = true, dynamicColors = true, gradientStrength = 0.9f),
+            appearance = Appearance(base = BaseTheme.DARK, accent = "#6D6FE3", dynamicAccent = true, dynamicColors = true, gradientSource = GradientSource.ARTWORK, gradientStrength = 0.9f),
             nowPlaying = NowPlayingConfig(background = NpBackground.ART_GRADIENT, lyrics = LyricsLook(activeColor = LyricsColor.ARTWORK)),
             miniPlayer = MiniPlayerConfig(color = MiniColor.ARTWORK, progress = ProgressStyle.FILL),
         ),
@@ -78,7 +88,7 @@ object Presets {
     val mono = Preset(
         "mono", "Mono", "Swiss minimal: no colour, square corners, mono labels.",
         ThemeConfig(
-            appearance = Appearance(accent = "#EDEDED", dynamicColors = false, gradient = false, cornerScale = 0.35f),
+            appearance = Appearance(base = BaseTheme.DARK, accent = "#EDEDED", dynamicColors = false, gradient = false, cornerScale = 0.35f),
             glass = Glass(enabled = false),
             miniPlayer = MiniPlayerConfig(layout = MiniLayout.BAR, color = MiniColor.SURFACE, progress = ProgressStyle.LINE_TOP),
             nowPlaying = NowPlayingConfig(background = NpBackground.SOLID, playButton = PlayButton.CIRCLE_WHITE, seek = SeekStyle.LINE),
@@ -154,7 +164,7 @@ object Presets {
     val iosGlassDark = Preset("ios", "iOS Glass", "iPhone-style: frosted glass tab bar and floating player, system blue, big round corners.", iosGlass(light = false))
     val iosGlassLight = Preset("ios-light", "iOS Glass Light", "The same iPhone-style glass in light mode.", iosGlass(light = true))
 
-    val all: List<Preset> = listOf(regx, iosGlassDark, iosGlassLight, amoled, midnightGlass, artwork, sunset, neon, ocean, rose, paper, mono)
+    val all: List<Preset> = listOf(regx, classic, iosGlassDark, iosGlassLight, amoled, midnightGlass, artwork, sunset, neon, ocean, rose, paper, mono)
 
     fun byId(id: String) = all.firstOrNull { it.id == id }
 }

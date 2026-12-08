@@ -79,6 +79,8 @@ fun hexColor(hex: String, fallback: Color = Color.Magenta): Color = ColorHex.par
 private data class Base(val bg: Color, val bgAlt: Color, val surface: Color, val surfaceStrong: Color, val border: Color, val borderStrong: Color, val dark: Boolean)
 
 private fun baseFor(a: Appearance): Base = when (a.base) {
+    // Deep purple-black: cinematic, and it lets the violet accent glow without fighting it.
+    BaseTheme.CINEMA -> Base(Color(0xFF0D0816), Color(0xFF120C1D), Color(0xFF1A1328), Color(0xFF241B36), Color(0xFF2A2140), Color(0xFF3A2F55), true)
     BaseTheme.DARK -> Base(Color(0xFF0E0E13), Color(0xFF141419), Color(0xFF1B1B22), Color(0xFF26262F), Color(0xFF24242C), Color(0xFF33333D), true)
     BaseTheme.OLED -> Base(Color(0xFF07070A), Color(0xFF0D0D11), Color(0xFF16161C), Color(0xFF212129), Color(0xFF1C1C23), Color(0xFF2A2A33), true)
     BaseTheme.AMOLED -> Base(Color(0xFF000000), Color(0xFF07070A), Color(0xFF111115), Color(0xFF1C1C22), Color(0xFF17171C), Color(0xFF26262D), true)

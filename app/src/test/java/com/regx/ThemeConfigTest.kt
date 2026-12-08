@@ -50,7 +50,7 @@ class ThemeConfigTest {
         val (_, cfg) = ThemeJson.import("""{"appearance":{"gradientStrength":7,"gradientAngle":-90,"accent":"not a colour"},"typography":{"scale":9,"headingWeight":950},"home":{"shortcutCount":5,"order":["MIXES"]}}""")
         assertEquals(1f, cfg.appearance.gradientStrength)
         assertEquals(270, cfg.appearance.gradientAngle)
-        assertEquals("#6D6FE3", cfg.appearance.accent)
+        assertEquals("#8B5CF6", cfg.appearance.accent)
         assertEquals(1.3f, cfg.typography.scale)
         assertEquals(700, cfg.typography.headingWeight)
         assertTrue(cfg.home.shortcutCount in listOf(4, 6))
@@ -100,7 +100,7 @@ class ThemeConfigTest {
         val mine = ThemeConfig(
             home = HomeConfig(order = HomeSection.entries.reversed(), hidden = setOf(HomeSection.TRENDING), shortcutCount = 4),
             navigation = NavigationConfig(order = listOf(NavTab.LIBRARY, NavTab.HOME, NavTab.SEARCH), hidden = setOf(NavTab.SEARCH)),
-            miniPlayer = MiniPlayerConfig(showPrevious = true, showLike = false),
+            miniPlayer = MiniPlayerConfig(showPrevious = false, showLike = true),
             nowPlaying = NowPlayingConfig(layout = NpLayout.CLASSIC),
             animations = AnimationConfig(intensity = 0.5f),
         ).sanitized()
@@ -108,8 +108,8 @@ class ThemeConfigTest {
         assertEquals(mine.home, after.home)
         assertEquals(mine.navigation.order, after.navigation.order)
         assertEquals(mine.navigation.hidden, after.navigation.hidden)
-        assertEquals(true, after.miniPlayer.showPrevious)
-        assertEquals(false, after.miniPlayer.showLike)
+        assertEquals(false, after.miniPlayer.showPrevious)
+        assertEquals(true, after.miniPlayer.showLike)
         assertEquals(NpLayout.CLASSIC, after.nowPlaying.layout)
         assertEquals(0.5f, after.animations.intensity)
         assertEquals("#00E5C3", after.appearance.accent)
