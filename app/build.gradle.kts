@@ -24,8 +24,8 @@ android {
         applicationId = "com.regx.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.8.2-alpha"
+        versionCode = 11
+        versionName = "0.9.0-alpha"
     }
 
     signingConfigs {

@@ -1,6 +1,9 @@
-# Known issues (0.8.2-alpha)
+# Known issues (0.9.0-alpha)
 
 ## Testing
+- **0.9.0's redesign of Home, Settings and Library has never been rendered.** It was built from the reference design
+  and checked with tests and lint only; spacing, sizes and colours may differ from the reference until it is compared
+  on a phone.
 - **Not tested on a phone or emulator.** This release was checked with 47 automated tests (including live
   checks against YouTube, YouTube Music and Spotify), Android lint (0 errors), and an inspection of the release
   APK (manifest, permissions, signature, code shrinking). The app itself hasn't been run since alpha 5's features

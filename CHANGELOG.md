@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased: redesign of Home, Settings and Library
+## 0.9.0-alpha: redesign of Home, Settings and Library
 - **New default look, ReGx Cinema:** deep purple-black backgrounds, a violet accent (#8B5CF6) and rounder corners.
   Installs from earlier versions switch to it once (your layout choices are kept); the old look is the
   "ReGx Classic" preset in Studio › Themes.
