@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.2-alpha
 - **Labels without the template look:** small metadata ("Playlist · 24 songs", "Recent searches", "Next") is
   sentence case in the UI font instead of forced capitals in a monospaced face. Mono stays only for durations and
   colour codes. Settings and Studio section titles are plain semibold text instead of accent capitals.
