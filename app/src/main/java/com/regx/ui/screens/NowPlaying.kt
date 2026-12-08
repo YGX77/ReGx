@@ -683,7 +683,7 @@ private fun BottomRow(state: PlayerState, cfg: ThemeConfig, showLyrics: Boolean,
                 Modifier.weight(6f).clip(ReGxShapes.full).clickable(onClick = onQueue).padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
             ) {
-                MonoLabel("NEXT", color = White.copy(alpha = 0.5f))
+                MonoLabel("Next", color = White.copy(alpha = 0.55f))
                 Spacer(Modifier.width(8.dp))
                 Text("${next.title} · ${next.artist}", style = ReGxType.label13, color = White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

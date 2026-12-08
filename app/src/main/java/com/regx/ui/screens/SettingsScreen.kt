@@ -178,7 +178,7 @@ private fun ActionLine(title: String, description: String, action: String?, onAc
 }
 
 @Composable
-private fun Section(title: String) = MonoLabel(title, Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 10.dp), color = ReGx.colors.accent)
+private fun Section(title: String) = Text(title, style = ReGxType.label14.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = ReGx.colors.text, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp))
 
 @Composable
 private fun Hint(text: String) = Text(text, style = ReGxType.body14, color = ReGx.colors.textMuted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))

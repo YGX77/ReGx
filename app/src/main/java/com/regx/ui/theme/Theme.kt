@@ -134,7 +134,9 @@ fun buildColors(a: Appearance, artwork: ArtworkPalette?): ReGxColors {
         bg = b.bg, bgAlt = b.bgAlt, surface = b.surface, surfaceStrong = b.surfaceStrong,
         text = text,
         textMuted = if (b.dark) Color(0xFFA8A8B3) else Color(0xFF63636E),
-        textDim = if (b.dark) Color(0xFF6F6F7B) else Color(0xFF9C9CA8),
+        // Dimmest text still reads at 11 sp: #8A8A96 on #0E0E13 is 5.7:1, #6E6E7A on white 5.0:1
+        // (the old #6F6F7B / #9C9CA8 were 3.9:1 and 2.7:1, under the 4.5:1 small-text minimum).
+        textDim = if (b.dark) Color(0xFF8A8A96) else Color(0xFF6E6E7A),
         border = b.border, borderStrong = b.borderStrong,
         accent = accent,
         accentHover = lerp(accent, if (b.dark) Color.White else Color.Black, 0.12f),
@@ -183,6 +185,8 @@ class ReGxTypography(val config: TypographyConfig) {
     val label14 = s(14.5f, medium, 20f)
     val label13 = s(13f, medium, 17f)
     val caption = s(11f, medium, 14f, 0.02f)
+    /** Small metadata in the UI font (counts, sources, hints beside values). */
+    val meta = s(12.5f, bodyW, 17f)
     val mono11 = s(11f, FontWeight.Normal, 16f, 0f, mono)
     val mono13 = s(13f, FontWeight.Medium, 18f, 0f, mono)
 

@@ -58,7 +58,7 @@ import com.regx.ui.theme.hexColor
 fun Group(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = ReGx.colors
     Column(modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(ReGxShapes.lg).background(c.surface).padding(vertical = 10.dp)) {
-        MonoLabel(title, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = c.accent)
+        Text(title, style = ReGxType.label14.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = c.text, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         content()
     }
 }
@@ -115,7 +115,7 @@ fun ColorRow(label: String, hex: String, onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().tappable({ open = true }).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = ReGxType.label14, color = c.text, modifier = Modifier.weight(1f))
-        MonoLabel(hex, color = c.textMuted)
+        MonoLabel(hex, color = c.textMuted, style = ReGxType.mono11)
         Spacer(Modifier.width(10.dp))
         Box(Modifier.size(28.dp).clip(CircleShape).background(hexColor(hex)).border(1.dp, c.borderStrong, CircleShape))
     }

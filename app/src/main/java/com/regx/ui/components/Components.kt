@@ -247,8 +247,13 @@ fun EqualizerBars(playing: Boolean, color: Color, modifier: Modifier = Modifier.
 }
 
 @Composable
-fun MonoLabel(text: String, modifier: Modifier = Modifier, color: Color = ReGx.colors.textDim, style: TextStyle = ReGxType.mono11) =
-    Text(text.uppercase(), style = style, color = color, modifier = modifier, maxLines = 1, overflow = TextOverflow.Ellipsis)
+/**
+ * Small metadata line ("Playlist · 24 songs", "Recent searches"): sentence case in the UI font.
+ * (It used to be forced capitals in a monospaced face; the mono font now stays where it is honest:
+ * durations and other tabular numbers.)
+ */
+fun MonoLabel(text: String, modifier: Modifier = Modifier, color: Color = ReGx.colors.textMuted, style: TextStyle = ReGxType.meta) =
+    Text(text, style = style, color = color, modifier = modifier, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 // ---- Buttons ------------------------------------------------------------------------------------
 
@@ -512,7 +517,7 @@ fun TrackRow(
             }
             Text(formatDuration(track.durationMs), style = ReGxType.mono11, color = c.textDim)
             if (actions != null) Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.MoreVert, "More", tint = c.textDim, modifier = Modifier.size(20.dp)) }
+                IconButton(onClick = { menu = true }, modifier = Modifier.size(44.dp)) { Icon(Icons.Rounded.MoreVert, "More options for ${track.title}", tint = c.textDim, modifier = Modifier.size(20.dp)) }
                 TrackMenu(track, menu, { menu = false }, actions)
             } else Spacer(Modifier.width(8.dp))
         }

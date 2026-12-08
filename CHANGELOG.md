@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **Labels without the template look:** small metadata ("Playlist · 24 songs", "Recent searches", "Next") is
+  sentence case in the UI font instead of forced capitals in a monospaced face. Mono stays only for durations and
+  colour codes. Settings and Studio section titles are plain semibold text instead of accent capitals.
+- **Readable dim text:** the dimmest grey now meets the 4.5:1 small-text contrast minimum (dark 3.9:1 → 5.7:1,
+  light 2.7:1 → 5.0:1). Affects durations, track numbers and hints.
+- The ⋯ button on song rows is 44 dp (was 36 dp) and says which song it's for to screen readers.
 - **Quick picks** snap to whole pages: covers line up with the section title and a slice of the next page peeks in,
   instead of stopping wherever the swipe ended.
 - Section subtitles ("Based on …") are a quiet line under the title instead of a monospaced capitals eyebrow.

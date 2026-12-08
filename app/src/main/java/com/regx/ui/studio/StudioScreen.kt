@@ -465,7 +465,7 @@ private fun LazyListScope.glass(cfg: ThemeConfig, update: Update, all: Boolean) 
 private fun LazyListScope.home(cfg: ThemeConfig, update: Update, reorder: sh.calvin.reorderable.ReorderableLazyListState, all: Boolean) {
     val h = cfg.home
     fun set(f: (com.regx.customization.HomeConfig) -> com.regx.customization.HomeConfig) = update { it.copy(home = f(it.home)) }
-    item { MonoLabel("Sections · drag to reorder, eye to hide", Modifier.padding(start = 32.dp, top = 12.dp, bottom = 4.dp), color = ReGx.colors.accent) }
+    item { MonoLabel("Drag to reorder, tap the eye to hide", Modifier.padding(start = 32.dp, top = 12.dp, bottom = 4.dp)) }
     items(h.order, key = { "home:${it.name}" }) { s ->
         ReorderableItem(reorder, key = "home:${s.name}") { dragging ->
             val c = ReGx.colors
@@ -578,7 +578,7 @@ private fun LazyListScope.nowPlaying(cfg: ThemeConfig, update: Update, all: Bool
 private fun LazyListScope.navigation(cfg: ThemeConfig, update: Update, reorder: sh.calvin.reorderable.ReorderableLazyListState, all: Boolean) {
     val n = cfg.navigation
     fun set(f: (com.regx.customization.NavigationConfig) -> com.regx.customization.NavigationConfig) = update { it.copy(navigation = f(it.navigation)) }
-    item { MonoLabel("Tabs · drag to reorder, eye to hide (Home stays)", Modifier.padding(start = 32.dp, top = 12.dp, bottom = 4.dp), color = ReGx.colors.accent) }
+    item { MonoLabel("Drag to reorder, tap the eye to hide (Home always stays)", Modifier.padding(start = 32.dp, top = 12.dp, bottom = 4.dp)) }
     items(n.order, key = { "nav:${it.name}" }) { t ->
         ReorderableItem(reorder, key = "nav:${t.name}") { dragging ->
             val c = ReGx.colors
