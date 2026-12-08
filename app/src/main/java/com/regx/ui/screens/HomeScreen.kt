@@ -371,9 +371,15 @@ private fun SkeletonRow(width: Dp) {
 private fun QuickPicks(picks: List<Track>) {
     val env = LocalScreenEnv.current
     val c = ReGx.colors
-    val pageWidth = (LocalConfiguration.current.screenWidthDp * 0.86f).dp
+    // Pages of four rows that snap into place: covers line up with the section title (16 dp,
+    // rows have 8 dp of their own padding) and 40 dp of the next page peeks in as a hint.
+    val pageWidth = (LocalConfiguration.current.screenWidthDp - 48).dp
     if (picks.isEmpty()) { SkeletonRow(140.dp); return }
-    LazyRow(contentPadding = PaddingValues(horizontal = 8.dp)) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val snap = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(
+        listState, androidx.compose.foundation.gestures.snapping.SnapPosition.Start,
+    )
+    LazyRow(state = listState, flingBehavior = snap, contentPadding = PaddingValues(start = 8.dp, end = 40.dp)) {
         items(picks.chunked(4), key = { it.first().id }) { page ->
             Column(Modifier.width(pageWidth)) {
                 page.forEach { t ->

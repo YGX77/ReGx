@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Quick picks** snap to whole pages: covers line up with the section title and a slice of the next page peeks in,
+  instead of stopping wherever the swipe ended.
+- Section subtitles ("Based on …") are a quiet line under the title instead of a monospaced capitals eyebrow.
+- **Empty Library** says what will appear there and offers New playlist and Import from Spotify.
+- New installs show the selected tab's label in the tab bar (existing settings are kept).
 - **Home shortcuts show your online playlists:** Liked songs, then your YouTube Music playlists (when signed in),
   your ReGx playlists, saved albums and your YouTube Music albums. Mixes of artists you play fill any space left.
   Recently played albums, channels and phone folders (like "WhatsApp Audio") no longer appear there.

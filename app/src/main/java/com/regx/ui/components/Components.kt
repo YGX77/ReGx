@@ -385,8 +385,9 @@ fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = 
     val c = ReGx.colors
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            if (subtitle != null) MonoLabel(subtitle)
             Text(title, style = ReGxType.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A quiet line under the title (no shouty mono eyebrow above it).
+            if (subtitle != null) Text(subtitle, style = ReGxType.body14, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (action != null) Text(
             action, style = ReGxType.label14, color = c.accent,

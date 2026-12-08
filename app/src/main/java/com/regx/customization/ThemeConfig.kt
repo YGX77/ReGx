@@ -273,7 +273,8 @@ data class NavigationConfig(
     /** HOME can never be hidden. */
     val hidden: Set<NavTab> = emptySet(),
     val icons: IconStyle = IconStyle.ROUNDED,
-    val labels: NavLabels = NavLabels.NEVER,
+    /** The selected tab shows its name, so the bar is never just three unlabelled icons. */
+    val labels: NavLabels = NavLabels.ACTIVE,
     val indicator: NavIndicator = NavIndicator.PILL,
     val background: NavBackground = NavBackground.GRADIENT_FADE,
     val height: Int = 64,

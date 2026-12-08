@@ -178,6 +178,17 @@ fun LibraryScreen() {
                         }
                     }
                 } else items(items, key = { it.key }) { i -> ListRow(i.title, i.subtitle, i.art, i.open, artSize = 64.dp) }
+                // Nothing saved yet: say what will appear here and offer the two ways to start.
+                if (items.isEmpty() && tab == -1) item {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("No playlists yet", style = ReGxType.subhead, color = c.text)
+                        Text("Your playlists and saved albums will appear here.", style = ReGxType.body14, color = c.textMuted)
+                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            com.regx.ui.components.PrimaryButton("New playlist", null, { newPlaylist = true })
+                            com.regx.ui.components.SecondaryButton("Import from Spotify", null, { env.nav.push(Screen.SpotifyImport()) })
+                        }
+                    }
+                }
                 if (items.isEmpty() && tab != -1) item {
                     if (tab == 0) EmptyState("No playlists yet", "Long-press any song and choose “Add to playlist”, make one now, or import one from Spotify with +.", "New playlist" to { newPlaylist = true })
                     else EmptyState("No saved albums", "Tap the heart on an album or playlist page to keep it here.")
